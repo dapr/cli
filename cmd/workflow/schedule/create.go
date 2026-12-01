@@ -106,7 +106,7 @@ run for the missed times instead and carries on from the next time after now.`,
 func init() {
 	CreateCmd.Flags().StringVarP(&flagWorkflow, "workflow", "w", "", "The name of the workflow each run starts")
 	CreateCmd.Flags().StringVarP(&flagSchedule, "schedule", "s", "", `When runs start, for example "0 0 2 * * *" or "@every 1h"`)
-	CreateCmd.Flags().StringVarP(&flagInput, "input", "x", "", "Optional input every run is given. Accepts a JSON string.")
+	CreateCmd.Flags().StringVarP(&flagInput, "input", "x", "", "Optional input every run is given. Valid JSON is passed as is, anything else as a JSON string; to pass JSON text such as 123 or true as a string, quote it: '\"123\"'.")
 	CreateCmd.Flags().StringVar(&flagDueTime, "due-time", "", "Optional time of the first run, in RFC3339 or Go duration format")
 	CreateCmd.Flags().StringVar(&flagExpiration, "expiration", "", "Optional time after which no run starts, in RFC3339 or Go duration format")
 	CreateCmd.Flags().Uint32Var(&flagRepeats, "repeats", 0, "Optional number of runs after which the schedule completes")

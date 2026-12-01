@@ -92,12 +92,12 @@ func TestInstanceIDsSuccess(t *testing.T) {
 }
 
 func TestInstanceIDsSendsPrefix(t *testing.T) {
-	sidecar := &fakeSidecar{listResp: &protos.ListInstanceIDsResponse{InstanceIds: []string{"nightly_20261029T020000Z"}}}
+	sidecar := &fakeSidecar{listResp: &protos.ListInstanceIDsResponse{InstanceIds: []string{"nightly_8bfcbd_20261029T020000Z"}}}
 	c := newTestClient(t, sidecar)
 
 	ids, err := c.InstanceIDs(t.Context(), "nightly_")
 	require.NoError(t, err)
-	assert.Equal(t, []string{"nightly_20261029T020000Z"}, ids)
+	assert.Equal(t, []string{"nightly_8bfcbd_20261029T020000Z"}, ids)
 	assert.Equal(t, "nightly_", sidecar.listReq.GetInstanceIdPrefix())
 }
 

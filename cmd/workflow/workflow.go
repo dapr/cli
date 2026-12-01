@@ -266,7 +266,7 @@ func inputCmd(cmd *cobra.Command) *inputFlag {
 	var input string
 	iFlag := new(inputFlag)
 
-	cmd.Flags().StringVarP(&input, "input", "x", "", "Optional input data for the new workflow instance. Accepts a JSON string.")
+	cmd.Flags().StringVarP(&input, "input", "x", "", "Optional input data for the new workflow instance. Valid JSON is passed as is, anything else as a JSON string; to pass JSON text such as 123 or true as a string, quote it: '\"123\"'.")
 
 	pre := cmd.PreRunE
 	cmd.PreRunE = func(cmd *cobra.Command, args []string) error {

@@ -101,6 +101,7 @@ func TestJSONInput(t *testing.T) {
 	assert.Equal(t, `{"a":1}`, jsonInput(`{"a":1}`))
 	assert.Equal(t, `42`, jsonInput(`42`))
 	assert.Equal(t, `"claude-code"`, jsonInput(`claude-code`))
+	assert.Equal(t, `"123"`, jsonInput(`"123"`), "quoted JSON text stays a string")
 }
 
 func TestFilterInstanceIDs(t *testing.T) {
