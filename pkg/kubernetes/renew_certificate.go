@@ -14,11 +14,8 @@ limitations under the License.
 package kubernetes
 
 import (
-	"crypto/ecdsa"
-	"crypto/elliptic"
-	"crypto/rand"
-	"crypto/x509"
-	"encoding/pem"
+	"crypto"
+	"crypto/mldsa"
 	"errors"
 	"fmt"
 	"os"
@@ -30,6 +27,8 @@ import (
 	"github.com/dapr/cli/pkg/print"
 	"github.com/dapr/cli/utils"
 	"github.com/dapr/dapr/pkg/sentry/server/ca/bundle"
+	cryptopem "github.com/dapr/kit/crypto/pem"
+	"github.com/dapr/kit/crypto/spiffe"
 )
 
 type RenewCertificateParams struct {
@@ -163,26 +162,9 @@ func createHelmParamsForNewCertificates(ca, issuerCert, issuerKey string) (map[s
 }
 
 func GenerateNewCertificates(validUntil time.Duration, privateKeyFile string) ([]byte, []byte, []byte, error) {
-	var rootKey *ecdsa.PrivateKey
-	if privateKeyFile != "" {
-		privateKeyBytes, err := os.ReadFile(privateKeyFile)
-		if err != nil {
-			return nil, nil, nil, err
-		}
-		privateKeyPemBlock, _ := pem.Decode(privateKeyBytes)
-		if privateKeyPemBlock == nil {
-			return nil, nil, nil, errors.New("provided private key file is not pem encoded")
-		}
-		rootKey, err = x509.ParseECPrivateKey(privateKeyPemBlock.Bytes)
-		if err != nil {
-			return nil, nil, nil, err
-		}
-	} else {
-		var err error
-		rootKey, err = ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
-		if err != nil {
-			return nil, nil, nil, err
-		}
+	rootKey, err := loadRootKey(privateKeyFile)
+	if err != nil {
+		return nil, nil, nil, err
 	}
 	systemConfig, err := GetDaprControlPlaneCurrentConfig()
 	if err != nil {
@@ -196,8 +178,39 @@ func GenerateNewCertificates(validUntil time.Duration, privateKeyFile string) ([
 		}
 	}
 
+	return generateCertificates(rootKey, validUntil, allowedClockSkew)
+}
+
+// loadRootKey reads the root private key from a PEM file. It returns nil
+// when no file is given, in which case a root key is generated.
+func loadRootKey(privateKeyFile string) (crypto.Signer, error) {
+	if privateKeyFile == "" {
+		return nil, nil
+	}
+	privateKeyBytes, err := os.ReadFile(privateKeyFile)
+	if err != nil {
+		return nil, err
+	}
+	rootKey, err := cryptopem.DecodePEMPrivateKey(privateKeyBytes)
+	if err != nil {
+		return nil, fmt.Errorf("failed to read private key file: %w", err)
+	}
+	if _, ok := rootKey.Public().(*mldsa.PublicKey); ok {
+		return nil, errors.New("private key not allowed: ML-DSA root keys are not supported, because a Dapr control plane on Kubernetes cannot be relied on to verify ML-DSA certificates. Use an Ed25519, ECDSA or RSA key")
+	}
+	if err := spiffe.ValidatePublicKey(rootKey.Public()); err != nil {
+		return nil, fmt.Errorf("private key not allowed: %w", err)
+	}
+	return rootKey, nil
+}
+
+// generateCertificates returns a PEM encoded root certificate, issuer
+// certificate and issuer key. The issuer key, and the root key when rootKey
+// is nil, are ECDSA P-384.
+func generateCertificates(rootKey crypto.Signer, validUntil, allowedClockSkew time.Duration) ([]byte, []byte, []byte, error) {
 	bundle, err := bundle.GenerateX509(bundle.OptionsX509{
 		X509RootKey:      rootKey,
+		KeyAlgorithm:     spiffe.DefaultKeyAlgorithm,
 		TrustDomain:      "cluster.local",
 		AllowedClockSkew: allowedClockSkew,
 		OverrideCATTL:    &validUntil,
