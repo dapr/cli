@@ -46,16 +46,20 @@ func Run(ctx context.Context, opts RunOptions) (string, error) {
 
 	wf := workflow.NewClient(cli.Dapr.GrpcClientConn())
 
+	return wf.ScheduleWorkflow(ctx, opts.Name, runOptions(opts)...)
+}
+
+func runOptions(opts RunOptions) []workflow.NewWorkflowOptions {
 	var wopts []workflow.NewWorkflowOptions
 	if opts.InstanceID != nil {
 		wopts = append(wopts, workflow.WithInstanceID(*opts.InstanceID))
 	}
 	if opts.Input != nil {
-		wopts = append(wopts, workflow.WithInput(*opts.Input))
+		wopts = append(wopts, workflow.WithRawInput(rawJSON(*opts.Input)))
 	}
 	if opts.StartTime != nil {
 		wopts = append(wopts, workflow.WithStartTime(*opts.StartTime))
 	}
 
-	return wf.ScheduleWorkflow(ctx, opts.Name, wopts...)
+	return wopts
 }

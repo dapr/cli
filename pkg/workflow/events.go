@@ -42,12 +42,15 @@ func RaiseEvent(ctx context.Context, opts RaiseEventOptions) error {
 	}
 	defer cli.Cancel()
 
+	return cli.WF.RaiseEvent(ctx, opts.InstanceID, opts.Name, raiseEventOptions(opts)...)
+}
+
+func raiseEventOptions(opts RaiseEventOptions) []workflow.RaiseEventOptions {
 	var wopts []workflow.RaiseEventOptions
 	if opts.Input != nil {
-		wopts = append(wopts, workflow.WithEventPayload(*opts.Input))
+		wopts = append(wopts, workflow.WithRawEventData(rawJSON(*opts.Input)))
 	}
-
-	return cli.WF.RaiseEvent(ctx, opts.InstanceID, opts.Name, wopts...)
+	return wopts
 }
 
 type SuspendOptions struct {
@@ -122,10 +125,13 @@ func Terminate(ctx context.Context, opts TerminateOptions) error {
 
 	wf := workflow.NewClient(cli.Dapr.GrpcClientConn())
 
+	return wf.TerminateWorkflow(ctx, opts.InstanceID, terminateOptions(opts)...)
+}
+
+func terminateOptions(opts TerminateOptions) []workflow.TerminateOptions {
 	var wopts []workflow.TerminateOptions
 	if opts.Output != nil {
-		wopts = append(wopts, workflow.WithOutput(*opts.Output))
+		wopts = append(wopts, workflow.WithRawOutput(rawJSON(*opts.Output)))
 	}
-
-	return wf.TerminateWorkflow(ctx, opts.InstanceID, wopts...)
+	return wopts
 }
