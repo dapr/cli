@@ -994,3 +994,86 @@ func TestWorkflowTerminate(t *testing.T) {
 		assert.Contains(t, output, "terminated successfully")
 	})
 }
+
+// TestWorkflowInputJSON checks that --input reaches the app as the JSON the
+// user typed, not as that text wrapped in a JSON string.
+func TestWorkflowInputJSON(t *testing.T) {
+	if isSlimMode() {
+		t.Skip("skipping workflow tests in slim mode")
+	}
+
+	runFilePath := "../testdata/run-template-files/test-workflow.yaml"
+	appID := "test-workflow"
+	startDaprRun(t, []int{3510}, func() { cmdStopWithAppID(appID) }, "-f", runFilePath)
+
+	waitForAppHealthy(t, 60*time.Second, "test-workflow")
+	purgeOut, purgeErr := cmdWorkflowPurge(appID, redisConnString, "--all")
+	require.NoError(t, purgeErr, purgeOut)
+
+	t.Run("run with number input", func(t *testing.T) {
+		output, err := cmdWorkflowRun(appID, "NumberWorkflow", "--instance-id=input-number", "--input", "500")
+		require.NoError(t, err, output)
+		assert.Equal(t, "COMPLETED", waitForTerminalStatus(t, appID, "input-number"))
+	})
+
+	t.Run("run with object input", func(t *testing.T) {
+		output, err := cmdWorkflowRun(appID, "DataWorkflow", "--instance-id=input-object",
+			"--input", `{"name": "test", "value": 21, "data": {"k": "v"}}`)
+		require.NoError(t, err, output)
+		assert.Equal(t, "COMPLETED", waitForTerminalStatus(t, appID, "input-object"))
+	})
+
+	t.Run("run with text that is not JSON", func(t *testing.T) {
+		output, err := cmdWorkflowRun(appID, "StringWorkflow", "--instance-id=input-text", "--input", "yes")
+		require.NoError(t, err, output)
+		assert.Equal(t, "COMPLETED", waitForTerminalStatus(t, appID, "input-text"))
+	})
+
+	t.Run("raise event with number payload", func(t *testing.T) {
+		output, err := cmdWorkflowRun(appID, "NumberEventWorkflow", "--instance-id=input-event")
+		require.NoError(t, err, output)
+
+		output, err = cmdWorkflowRaiseEvent(appID, "input-event/number", "--input", "7")
+		require.NoError(t, err, output)
+		assert.Equal(t, "COMPLETED", waitForTerminalStatus(t, appID, "input-event"))
+	})
+
+	t.Run("rerun with number input", func(t *testing.T) {
+		output, err := cmdWorkflowRun(appID, "NumberActivityWorkflow", "--instance-id=input-rerun", "--input", "5")
+		require.NoError(t, err, output)
+		require.Equal(t, "COMPLETED", waitForTerminalStatus(t, appID, "input-rerun"))
+
+		// The activity is the first scheduled event, so its event ID is 0.
+		output, err = cmdWorkflowReRun(appID, "input-rerun", "-e", "0",
+			"--new-instance-id", "input-rerun-2", "--input", "50")
+		require.NoError(t, err, output)
+		assert.Equal(t, "COMPLETED", waitForTerminalStatus(t, appID, "input-rerun-2"))
+	})
+}
+
+// waitForTerminalStatus waits for a workflow instance to reach a terminal
+// state and returns that state.
+func waitForTerminalStatus(t *testing.T, appID, instanceID string) string {
+	t.Helper()
+
+	var status string
+	require.Eventually(t, func() bool {
+		out, err := cmdWorkflowList(appID, redisConnString, "-o", "json")
+		if err != nil {
+			return false
+		}
+		var list []map[string]interface{}
+		if err := json.Unmarshal([]byte(out), &list); err != nil {
+			return false
+		}
+		for _, item := range list {
+			if item["instanceID"] == instanceID {
+				status, _ = item["runtimeStatus"].(string)
+				return status == "COMPLETED" || status == "FAILED" || status == "TERMINATED"
+			}
+		}
+		return false
+	}, 60*time.Second, time.Second, "workflow instance %q did not reach a terminal state", instanceID)
+
+	return status
+}

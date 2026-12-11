@@ -18,6 +18,7 @@ import (
 
 	"github.com/dapr/cli/cmd/runtime"
 	"github.com/dapr/cli/pkg/workflow/dclient"
+	"github.com/dapr/durabletask-go/api/protos"
 	"github.com/dapr/durabletask-go/workflow"
 )
 
@@ -43,13 +44,26 @@ func ReRun(ctx context.Context, opts ReRunOptions) (string, error) {
 	}
 	defer cli.Cancel()
 
+	return cli.WF.RerunWorkflowFromEvent(ctx, opts.InstanceID, opts.EventID, rerunOptions(opts)...)
+}
+
+func rerunOptions(opts ReRunOptions) []workflow.RerunOptions {
 	var wopts []workflow.RerunOptions
 	if opts.NewInstanceID != nil {
 		wopts = append(wopts, workflow.WithRerunNewInstanceID(*opts.NewInstanceID))
 	}
 	if opts.Input != nil {
-		wopts = append(wopts, workflow.WithRerunInput(*opts.Input))
+		wopts = append(wopts, withRawRerunInput(*opts.Input))
 	}
+	return wopts
+}
 
-	return cli.WF.RerunWorkflowFromEvent(ctx, opts.InstanceID, opts.EventID, wopts...)
+// withRawRerunInput is the rerun counterpart of workflow.WithRawInput, which
+// durabletask-go does not provide.
+func withRawRerunInput(input string) workflow.RerunOptions {
+	return func(req *protos.RerunWorkflowFromEventRequest) error {
+		req.OverwriteInput = true
+		req.Input = rawJSON(input)
+		return nil
+	}
 }
