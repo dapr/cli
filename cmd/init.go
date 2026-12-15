@@ -38,6 +38,7 @@ var (
 	runtimeVersion                     string
 	allNamespaces                      bool
 	initNamespace                      string
+	initReleaseName                    string
 	resourceNamespace                  string
 	enableMTLS                         bool
 	enableHA                           bool
@@ -75,6 +76,9 @@ dapr init -k
 # Initialize Dapr in Kubernetes in dev mode
 dapr init -k --dev
 
+# Initialize Dapr in Kubernetes using a custom Helm release name
+dapr init -k --release-name my-dapr
+
 # Initialize Dapr in Kubernetes and wait for the installation to complete (default timeout is 300s/5m)
 dapr init -k --wait --timeout 600
 
@@ -86,6 +90,9 @@ dapr init -k --runtime-version 0.10.0
 
 # Initialize Dapr in slim self-hosted mode
 dapr init -s
+
+# Initialize Dapr in slim self-hosted mode, with actor placement served by the scheduler (Dapr 1.19 or later)
+dapr init -s --scheduler-placement
 
 # Initialize Dapr from a directory (installer-bundle installation) (Preview feature)
 dapr init --from-dir <path-to-directory>
@@ -141,6 +148,7 @@ dapr init --redis-stack
 
 			config := kubernetes.InitConfiguration{
 				Namespace:                 initNamespace,
+				ReleaseName:               initReleaseName,
 				Version:                   runtimeVersion,
 				EnableMTLS:                enableMTLS,
 				EnableHA:                  enableHA,
@@ -183,10 +191,6 @@ dapr init --redis-stack
 				print.FailureStatusEvent(os.Stderr, "Invalid container runtime. Supported values are docker and podman.")
 				os.Exit(1)
 			}
-			if slimMode && schedulerPlacement {
-				print.FailureStatusEvent(os.Stderr, "--scheduler-placement cannot be used with --slim: slim mode does not run the scheduler")
-				os.Exit(1)
-			}
 
 			schedulerHostPort := &schedulerOverrideBroadcastHostPort
 			if schedulerOverrideBroadcastHostPort == "" {
@@ -211,7 +215,7 @@ dapr init --redis-stack
 				print.FailureStatusEvent(os.Stderr, "%s", err.Error())
 				os.Exit(1)
 			}
-			print.SuccessStatusEvent(os.Stdout, "Success! Dapr is up and running. To get started, go here: https://docs.dapr.io/getting-started")
+			print.SuccessStatusEvent(os.Stdout, "%s", standalone.InitSuccessMessage(slimMode, schedulerPlacement))
 		}
 	},
 }
@@ -245,9 +249,10 @@ func init() {
 	InitCmd.Flags().BoolVarP(&devMode, "dev", "", false, "Use Dev mode. Deploy Redis, Zipkin also in the Kubernetes cluster")
 	InitCmd.Flags().BoolVarP(&wait, "wait", "", false, "Wait for Kubernetes initialization to complete")
 	InitCmd.Flags().UintVarP(&timeout, "timeout", "", 300, "The wait timeout for the Kubernetes installation")
-	InitCmd.Flags().BoolVarP(&slimMode, "slim", "s", false, "Exclude placement service, scheduler service, Redis and Zipkin containers from self-hosted installation")
+	InitCmd.Flags().BoolVarP(&slimMode, "slim", "s", false, "Install the self-hosted binaries and a SQLite state store without containers. The dapr run command starts the placement and scheduler services when they are not running")
 	InitCmd.Flags().StringVarP(&runtimeVersion, "runtime-version", "", defaultRuntimeVersion, "The version of the Dapr runtime to install, for example: 1.0.0")
 	InitCmd.Flags().StringVarP(&initNamespace, "namespace", "n", "dapr-system", "The Kubernetes namespace to install Dapr in")
+	InitCmd.Flags().StringVarP(&initReleaseName, "release-name", "", "dapr", "The name of the Helm release used to install Dapr in the Kubernetes cluster")
 	InitCmd.Flags().BoolVarP(&enableMTLS, "enable-mtls", "", true, "Enable mTLS in your cluster")
 	InitCmd.Flags().BoolVarP(&enableHA, "enable-ha", "", false, "Enable high availability (HA) mode")
 	InitCmd.Flags().String("network", "", "The Docker network on which to deploy the Dapr runtime")
