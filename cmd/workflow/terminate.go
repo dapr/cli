@@ -63,7 +63,7 @@ var TerminateCmd = &cobra.Command{
 }
 
 func init() {
-	TerminateCmd.Flags().StringVarP(&flagTerminateOutput, "output", "o", "", "Optional output data for the workflow in JSON string format.")
+	TerminateCmd.Flags().StringVarP(&flagTerminateOutput, "output", "o", "", "Optional output data for the workflow, as JSON. A value that is not valid JSON is sent as a JSON string.")
 
 	WorkflowCmd.AddCommand(TerminateCmd)
 }

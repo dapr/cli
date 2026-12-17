@@ -52,6 +52,10 @@ func register(ctx context.Context) {
 		ActivityRetryWorkflow,
 		ChildWorkflowRetryWorkflow,
 		FailingChildWorkflow,
+		NumberWorkflow,
+		NumberEventWorkflow,
+		NumberActivityWorkflow,
+		StringWorkflow,
 	}
 	activities := []workflow.Activity{
 		ANoOP,
@@ -59,6 +63,7 @@ func register(ctx context.Context) {
 		LongRunningActivity,
 		DataProcessingActivity,
 		FailingActivity,
+		NumberActivity,
 	}
 
 	for _, w := range workflows {
@@ -412,4 +417,54 @@ func ChildWorkflowRetryWorkflow(ctx *workflow.WorkflowContext) (any, error) {
 		MaxRetryInterval:     time.Second,
 	})).Await(&result)
 	return result, err
+}
+
+// NumberWorkflow fails unless its input is a JSON number.
+func NumberWorkflow(ctx *workflow.WorkflowContext) (any, error) {
+	var n int
+	if err := ctx.GetInput(&n); err != nil {
+		return nil, fmt.Errorf("input is not a number: %w", err)
+	}
+	return n, nil
+}
+
+// NumberEventWorkflow fails unless the payload of its "number" event is a
+// JSON number.
+func NumberEventWorkflow(ctx *workflow.WorkflowContext) (any, error) {
+	var n int
+	if err := ctx.WaitForExternalEvent("number", time.Hour).Await(&n); err != nil {
+		return nil, fmt.Errorf("event payload is not a number: %w", err)
+	}
+	return n, nil
+}
+
+// NumberActivityWorkflow passes its input to NumberActivity, which fails
+// unless its input is a JSON number.
+func NumberActivityWorkflow(ctx *workflow.WorkflowContext) (any, error) {
+	var n int
+	if err := ctx.GetInput(&n); err != nil {
+		return nil, fmt.Errorf("input is not a number: %w", err)
+	}
+	var out int
+	if err := ctx.CallActivity(NumberActivity, workflow.WithActivityInput(n)).Await(&out); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func NumberActivity(ctx workflow.ActivityContext) (any, error) {
+	var n int
+	if err := ctx.GetInput(&n); err != nil {
+		return nil, fmt.Errorf("activity input is not a number: %w", err)
+	}
+	return n, nil
+}
+
+// StringWorkflow fails unless its input is a JSON string.
+func StringWorkflow(ctx *workflow.WorkflowContext) (any, error) {
+	var s string
+	if err := ctx.GetInput(&s); err != nil {
+		return nil, fmt.Errorf("input is not a string: %w", err)
+	}
+	return s, nil
 }
