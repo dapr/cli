@@ -17,8 +17,6 @@ import (
 	"context"
 	"time"
 
-	"google.golang.org/protobuf/types/known/wrapperspb"
-
 	"github.com/dapr/cli/cmd/runtime"
 	"github.com/dapr/cli/pkg/workflow/dclient"
 	"github.com/dapr/durabletask-go/workflow"
@@ -53,7 +51,7 @@ func Run(ctx context.Context, opts RunOptions) (string, error) {
 		wopts = append(wopts, workflow.WithInstanceID(*opts.InstanceID))
 	}
 	if opts.Input != nil {
-		wopts = append(wopts, workflow.WithRawInput(wrapperspb.String(jsonInput(*opts.Input))))
+		wopts = append(wopts, workflow.WithInput(*opts.Input))
 	}
 	if opts.StartTime != nil {
 		wopts = append(wopts, workflow.WithStartTime(*opts.StartTime))

@@ -286,9 +286,8 @@ func scheduleResult(run *workflow.WorkflowScheduleRun) string {
 	return res
 }
 
-// jsonInput passes JSON input as is, and anything else as a JSON string, for
-// `run --input` and `schedule create --input` alike. JSON text meant as a
-// string, "123" say, is passed quoted: '"123"'.
+// jsonInput passes JSON input as is, and anything else as a JSON string. JSON
+// text meant as a string, "123" say, is passed quoted: '"123"'.
 func jsonInput(in string) string {
 	if json.Valid([]byte(in)) {
 		return in
