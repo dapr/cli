@@ -771,8 +771,9 @@ func executeRunWithAppsConfigFile(runFilePath string, k8sEnabled bool) {
 
 // populate the scheduler host address based on the dapr version.
 func validateSchedulerHostAddress(version, address string) string {
-	// If no SchedulerHostAddress is supplied, set it to default value.
-	if semver.Compare(fmt.Sprintf("v%v", version), "v1.15.0-rc.0") == 1 {
+	// If no SchedulerHostAddress is supplied, set it to default value. edge and
+	// dev builds are not semver, and are newer than any release.
+	if version == "edge" || version == "dev" || semver.Compare(fmt.Sprintf("v%v", version), "v1.15.0-rc.0") == 1 {
 		if address == "" {
 			return "localhost"
 		}
