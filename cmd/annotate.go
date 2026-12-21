@@ -110,7 +110,7 @@ WARNING: If an app id is not provided, we will generate one using the format '<n
 
 		input, err := readInput(args[0])
 		if err != nil {
-			print.FailureStatusEvent(os.Stderr, err.Error())
+			print.FailureStatusEvent(os.Stderr, "%s", err.Error())
 			os.Exit(1)
 		}
 
@@ -134,7 +134,7 @@ WARNING: If an app id is not provided, we will generate one using the format '<n
 		annotator := kubernetes.NewK8sAnnotator(config)
 		opts := getOptionsFromFlags()
 		if err := annotator.Annotate(input, os.Stdout, opts); err != nil {
-			print.FailureStatusEvent(os.Stderr, err.Error())
+			print.FailureStatusEvent(os.Stderr, "%s", err.Error())
 			os.Exit(1)
 		}
 	},

@@ -149,7 +149,7 @@ dapr run --run-file /path/to/directory -k
 			if len(incompatibleFlags) > 0 {
 				// Print warning message about incompatible flags
 				warningMsg := "The following flags are ignored when using --run-file and should be configured in the run file instead: " + strings.Join(incompatibleFlags, ", ")
-				print.WarningStatusEvent(os.Stdout, warningMsg)
+				print.WarningStatusEvent(os.Stdout, "%s", warningMsg)
 			}
 
 			runConfigFilePath, err := getRunFilePath(runFilePath)
@@ -246,7 +246,7 @@ dapr run --run-file /path/to/directory -k
 		}
 		output, err := runExec.NewOutput(appConfig)
 		if err != nil {
-			print.FailureStatusEvent(os.Stderr, err.Error())
+			print.FailureStatusEvent(os.Stderr, "%s", err.Error())
 			os.Exit(1)
 		}
 		// TODO: In future release replace following logic with the refactored functions seen below.
@@ -291,7 +291,7 @@ dapr run --run-file /path/to/directory -k
 					}
 				}
 			}
-			print.InfoStatusEvent(os.Stdout, startInfo)
+			print.InfoStatusEvent(os.Stdout, "%s", startInfo)
 
 			output.DaprCMD.Stdout = os.Stdout
 			output.DaprCMD.Stderr = os.Stderr
@@ -300,7 +300,7 @@ dapr run --run-file /path/to/directory -k
 
 			err = output.DaprCMD.Start()
 			if err != nil {
-				print.FailureStatusEvent(os.Stderr, err.Error())
+				print.FailureStatusEvent(os.Stderr, "%s", err.Error())
 				localServices.Stop()
 				os.Exit(1)
 			}
@@ -381,7 +381,7 @@ dapr run --run-file /path/to/directory -k
 			var binary string
 			binary, err = exec.LookPath(command)
 			if err != nil {
-				print.FailureStatusEvent(os.Stderr, fmt.Sprintf("Failed to find command %s: %v", command, err))
+				print.FailureStatusEvent(os.Stderr, "Failed to find command %s: %v", command, err)
 				appRunning <- false
 				return
 			}
@@ -393,7 +393,7 @@ dapr run --run-file /path/to/directory -k
 			env = append(env, fmt.Sprintf("DAPR_GRPC_PORT=%d", output.DaprGRPCPort))
 
 			if startErr := startAppProcessInBackground(output, binary, args, env, sigCh); startErr != nil {
-				print.FailureStatusEvent(os.Stderr, startErr.Error())
+				print.FailureStatusEvent(os.Stderr, "%s", startErr.Error())
 				appRunning <- false
 				return
 			}
@@ -406,7 +406,7 @@ dapr run --run-file /path/to/directory -k
 			daprdKilled.Store(true)
 			err = output.DaprCMD.Process.Kill()
 			if err != nil {
-				print.FailureStatusEvent(os.Stderr, fmt.Sprintf("Start App failed, try to stop Dapr Error: %s", err))
+				print.FailureStatusEvent(os.Stderr, "Start App failed, try to stop Dapr Error: %s", err)
 			} else {
 				print.SuccessStatusEvent(os.Stdout, "Start App failed, try to stop Dapr successfully")
 			}
@@ -422,7 +422,7 @@ dapr run --run-file /path/to/directory -k
 
 		if output.AppCMD != nil {
 			if output.AppCMD.Process != nil {
-				print.InfoStatusEvent(os.Stdout, fmt.Sprintf("Updating metadata for appPID: %d", output.AppCMD.Process.Pid))
+				print.InfoStatusEvent(os.Stdout, "Updating metadata for appPID: %d", output.AppCMD.Process.Pid)
 				err = metadata.Put(output.DaprHTTPPort, "appPID", strconv.Itoa(output.AppCMD.Process.Pid), output.AppID, unixDomainSocket)
 				if err != nil {
 					print.WarningStatusEvent(os.Stdout, "Could not update sidecar metadata for appPID: %s", err.Error())
@@ -430,7 +430,7 @@ dapr run --run-file /path/to/directory -k
 			}
 
 			appCommand := strings.Join(args, " ")
-			print.InfoStatusEvent(os.Stdout, "Updating metadata for app command: "+appCommand)
+			print.InfoStatusEvent(os.Stdout, "Updating metadata for app command: %s", appCommand)
 			err = metadata.Put(output.DaprHTTPPort, "appCommand", appCommand, output.AppID, unixDomainSocket)
 			if err != nil {
 				print.WarningStatusEvent(os.Stdout, "Could not update sidecar metadata for appCommand: %s", err.Error())
@@ -448,13 +448,13 @@ dapr run --run-file /path/to/directory -k
 
 		if output.DaprErr != nil {
 			exitWithError = true
-			print.FailureStatusEvent(os.Stderr, fmt.Sprintf("Error exiting Dapr: %s", output.DaprErr))
+			print.FailureStatusEvent(os.Stderr, "Error exiting Dapr: %s", output.DaprErr)
 		} else if output.DaprCMD.ProcessState == nil || !output.DaprCMD.ProcessState.Exited() {
 			daprdKilled.Store(true)
 			err = output.DaprCMD.Process.Kill()
 			if err != nil {
 				exitWithError = true
-				print.FailureStatusEvent(os.Stderr, fmt.Sprintf("Error exiting Dapr: %s", err))
+				print.FailureStatusEvent(os.Stderr, "Error exiting Dapr: %s", err)
 			} else {
 				print.SuccessStatusEvent(os.Stdout, "Exited Dapr successfully")
 			}
@@ -462,7 +462,7 @@ dapr run --run-file /path/to/directory -k
 
 		if output.AppErr != nil {
 			exitWithError = true
-			print.FailureStatusEvent(os.Stderr, fmt.Sprintf("Error exiting App: %s", output.AppErr))
+			print.FailureStatusEvent(os.Stderr, "Error exiting App: %s", output.AppErr)
 		} else if output.AppCMD != nil && output.AppCMD.Process != nil {
 			err = killProcessGroup(output.AppCMD.Process)
 			if err != nil {
@@ -471,7 +471,7 @@ dapr run --run-file /path/to/directory -k
 					print.SuccessStatusEvent(os.Stdout, "Exited App successfully")
 				} else {
 					exitWithError = true
-					print.FailureStatusEvent(os.Stderr, fmt.Sprintf("Error exiting App: %s", err))
+					print.FailureStatusEvent(os.Stderr, "Error exiting App: %s", err)
 				}
 			} else {
 				print.SuccessStatusEvent(os.Stdout, "Exited App successfully")
@@ -951,7 +951,7 @@ func startAppProcess(runConfig *standalone.RunConfig, runE *runExec.RunExec,
 
 	err := runE.AppCMD.Command.Start()
 	if err != nil {
-		print.StatusEvent(runE.AppCMD.ErrorWriter, print.LogFailure, err.Error())
+		print.StatusEvent(runE.AppCMD.ErrorWriter, print.LogFailure, "%s", err.Error())
 		errorChan <- err
 		appRunning <- false
 		return
@@ -990,7 +990,7 @@ func startDaprdProcess(runConfig *standalone.RunConfig, runE *runExec.RunExec,
 			runE.DaprHTTPPort,
 			runE.DaprGRPCPort)
 	}
-	print.StatusEvent(runE.DaprCMD.OutputWriter, print.LogInfo, startInfo)
+	print.StatusEvent(runE.DaprCMD.OutputWriter, print.LogInfo, "%s", startInfo)
 
 	// If DAPR_HOST_IP is not set, set to localhost.
 	if _, ok := os.LookupEnv("DAPR_HOST_IP"); !ok {
