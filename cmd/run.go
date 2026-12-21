@@ -285,11 +285,7 @@ dapr run --run-file /path/to/directory -k
 
 			if (daprVer.RuntimeVersion != "edge") && (semver.Compare(fmt.Sprintf("v%v", daprVer.RuntimeVersion), "v1.14.0-rc.1") == -1) {
 				print.InfoStatusEvent(os.Stdout, "The scheduler is only compatible with dapr runtime 1.14 onwards.")
-				for i, arg := range output.DaprCMD.Args {
-					if strings.HasPrefix(arg, "--scheduler-host-address") {
-						output.DaprCMD.Args[i] = ""
-					}
-				}
+				output.DaprCMD.Args = removeSchedulerHostAddressArg(output.DaprCMD.Args)
 			}
 			print.InfoStatusEvent(os.Stdout, "%s", startInfo)
 
@@ -780,6 +776,24 @@ func validateSchedulerHostAddress(version, address string) string {
 	return address
 }
 
+// removeSchedulerHostAddressArg returns args without the
+// --scheduler-host-address flag. The run config gives the flag and its value
+// as two separate arguments, so the value is removed too.
+func removeSchedulerHostAddressArg(args []string) []string {
+	out := make([]string, 0, len(args))
+	for i := 0; i < len(args); i++ {
+		switch {
+		case args[i] == "--scheduler-host-address":
+			i++ // Skip the value.
+		case strings.HasPrefix(args[i], "--scheduler-host-address="):
+			// Skip the flag and its value.
+		default:
+			out = append(out, args[i])
+		}
+	}
+	return out
+}
+
 func getRunConfigFromRunFile(runFilePath string) (runfileconfig.RunFileConfig, []runfileconfig.App, error) {
 	config := runfileconfig.RunFileConfig{}
 	apps, err := config.GetApps(runFilePath)
@@ -981,8 +995,8 @@ func startDaprdProcess(runConfig *standalone.RunConfig, runE *runExec.RunExec,
 		startInfo = fmt.Sprintf(
 			"Starting Dapr with id %s. HTTP Socket: %v. gRPC Socket: %v.",
 			runE.AppID,
-			utils.GetSocket(unixDomainSocket, runE.AppID, "http"),
-			utils.GetSocket(unixDomainSocket, runE.AppID, "grpc"))
+			utils.GetSocket(runConfig.UnixDomainSocket, runE.AppID, "http"),
+			utils.GetSocket(runConfig.UnixDomainSocket, runE.AppID, "grpc"))
 	} else {
 		startInfo = fmt.Sprintf(
 			"Starting Dapr with id %s. HTTP Port: %v. gRPC Port: %v",

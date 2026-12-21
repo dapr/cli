@@ -14,9 +14,41 @@ func TestValidateSchedulerHostAddress(t *testing.T) {
 		assert.Equal(t, "", address)
 	})
 
-	t.Run("test scheduler host address - v1.15.0-rc.0", func(t *testing.T) {
+	t.Run("test scheduler host address - v1.15.0", func(t *testing.T) {
 		address := validateSchedulerHostAddress("1.15.0", "")
 		assert.Equal(t, "localhost", address)
+	})
+
+	t.Run("test scheduler host address - v1.15.0-rc.1", func(t *testing.T) {
+		address := validateSchedulerHostAddress("1.15.0-rc.1", "")
+		assert.Equal(t, "localhost", address)
+	})
+
+	t.Run("test scheduler host address - explicit address", func(t *testing.T) {
+		address := validateSchedulerHostAddress("1.15.0", "scheduler:50006")
+		assert.Equal(t, "scheduler:50006", address)
+	})
+}
+
+func TestRemoveSchedulerHostAddressArg(t *testing.T) {
+	t.Run("flag and value are separate arguments", func(t *testing.T) {
+		args := []string{"daprd", "--app-id", "a", "--scheduler-host-address", "localhost:50006", "--app-port", "3000"}
+		assert.Equal(t, []string{"daprd", "--app-id", "a", "--app-port", "3000"}, removeSchedulerHostAddressArg(args))
+	})
+
+	t.Run("flag and value in one argument", func(t *testing.T) {
+		args := []string{"daprd", "--scheduler-host-address=localhost:50006", "--app-id", "a"}
+		assert.Equal(t, []string{"daprd", "--app-id", "a"}, removeSchedulerHostAddressArg(args))
+	})
+
+	t.Run("flag is the last argument", func(t *testing.T) {
+		args := []string{"daprd", "--app-id", "a", "--scheduler-host-address"}
+		assert.Equal(t, []string{"daprd", "--app-id", "a"}, removeSchedulerHostAddressArg(args))
+	})
+
+	t.Run("no flag", func(t *testing.T) {
+		args := []string{"daprd", "--app-id", "a"}
+		assert.Equal(t, args, removeSchedulerHostAddressArg(args))
 	})
 }
 
