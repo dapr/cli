@@ -34,12 +34,12 @@ dapr status -k
 	Run: func(cmd *cobra.Command, args []string) {
 		sc, err := kubernetes.NewStatusClient()
 		if err != nil {
-			print.FailureStatusEvent(os.Stderr, err.Error())
+			print.FailureStatusEvent(os.Stderr, "%s", err.Error())
 			os.Exit(1)
 		}
 		status, err := sc.Status()
 		if err != nil {
-			print.FailureStatusEvent(os.Stderr, err.Error())
+			print.FailureStatusEvent(os.Stderr, "%s", err.Error())
 			os.Exit(1)
 		}
 		if len(status) == 0 {
@@ -48,7 +48,7 @@ dapr status -k
 		}
 		table, err := gocsv.MarshalString(status)
 		if err != nil {
-			print.FailureStatusEvent(os.Stderr, err.Error())
+			print.FailureStatusEvent(os.Stderr, "%s", err.Error())
 			os.Exit(1)
 		}
 

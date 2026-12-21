@@ -15,7 +15,6 @@ package cmd
 
 import (
 	"errors"
-	"fmt"
 	"os"
 	"strings"
 
@@ -167,7 +166,7 @@ dapr init --redis-stack
 				print.FailureStatusEvent(os.Stderr, "%s", err.Error())
 				os.Exit(1)
 			}
-			print.SuccessStatusEvent(os.Stdout, fmt.Sprintf("Success! Dapr has been installed to namespace %s. To verify, run `dapr status -k' in your terminal. To get started, go here: https://docs.dapr.io/getting-started", config.Namespace))
+			print.SuccessStatusEvent(os.Stdout, "Success! Dapr has been installed to namespace %s. To verify, run `dapr status -k` in your terminal. To get started, go here: https://docs.dapr.io/getting-started", config.Namespace)
 		} else {
 			dockerNetwork := ""
 			imageRegistryURI := ""

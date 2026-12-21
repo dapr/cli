@@ -37,7 +37,7 @@ dapr mtls -k
 	Run: func(cmd *cobra.Command, args []string) {
 		enabled, err := kubernetes.IsMTLSEnabled()
 		if err != nil {
-			print.FailureStatusEvent(os.Stderr, fmt.Sprintf("error checking mTLS: %s", err))
+			print.FailureStatusEvent(os.Stderr, "error checking mTLS: %s", err)
 			os.Exit(1)
 		}
 
@@ -62,12 +62,12 @@ dapr mtls export -o ./certs
 	Run: func(cmd *cobra.Command, args []string) {
 		err := kubernetes.ExportTrustChain(exportPath)
 		if err != nil {
-			print.FailureStatusEvent(os.Stderr, fmt.Sprintf("error exporting trust chain certs: %s", err))
+			print.FailureStatusEvent(os.Stderr, "error exporting trust chain certs: %s", err)
 			os.Exit(1)
 		}
 
 		dir, _ := filepath.Abs(exportPath)
-		print.SuccessStatusEvent(os.Stdout, "Trust certs successfully exported to "+dir)
+		print.SuccessStatusEvent(os.Stdout, "Trust certs successfully exported to %s", dir)
 	},
 	PostRun: func(cmd *cobra.Command, args []string) {
 		kubernetes.CheckForCertExpiry()
@@ -84,8 +84,8 @@ dapr mtls expiry
 	Run: func(cmd *cobra.Command, args []string) {
 		expiry, err := kubernetes.Expiry()
 		if err != nil {
-			print.FailureStatusEvent(os.Stderr, fmt.Sprintf("error getting root cert expiry: %s", err))
-			return
+			print.FailureStatusEvent(os.Stderr, "error getting root cert expiry: %s", err)
+			os.Exit(1)
 		}
 
 		duration := int(expiry.Sub(time.Now().UTC()).Hours())

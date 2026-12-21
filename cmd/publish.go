@@ -15,7 +15,6 @@ package cmd
 
 import (
 	"encoding/json"
-	"fmt"
 	"os"
 	"runtime"
 
@@ -88,7 +87,7 @@ dapr publish --publish-app-id myapp --pubsub target --topic sample --data '{"key
 
 		err = client.Publish(publishAppID, pubsubName, publishTopic, bytePayload, publishSocket, metadata)
 		if err != nil {
-			print.FailureStatusEvent(os.Stderr, fmt.Sprintf("Error publishing topic %s: %s", publishTopic, err))
+			print.FailureStatusEvent(os.Stderr, "Error publishing topic %s: %s", publishTopic, err)
 			os.Exit(1)
 		}
 

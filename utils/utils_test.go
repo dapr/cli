@@ -174,7 +174,9 @@ func TestGetVersionAndImageVariant(t *testing.T) {
 
 func TestValidateFilePaths(t *testing.T) {
 	dirName := createTempDir(t, "test_validate_paths")
-	defer cleanupTempDir(t, dirName)
+	t.Cleanup(func() {
+		cleanupTempDir(t, dirName)
+	})
 	validFile := createTempFile(t, dirName, "valid_test_file.yaml")
 	testcases := []struct {
 		name        string
@@ -211,6 +213,8 @@ func TestGetAbsPath(t *testing.T) {
 	ex, err := os.Executable()
 	assert.NoError(t, err)
 	baseDir := filepath.Dir(ex)
+	// baseDir is absolute, so this path is absolute on every OS.
+	absPath := filepath.Join(baseDir, "absolute", "path")
 
 	testcases := []struct {
 		name     string
@@ -234,8 +238,8 @@ func TestGetAbsPath(t *testing.T) {
 		},
 		{
 			name:     "absolute path",
-			input:    "/absolute/path",
-			expected: "/absolute/path",
+			input:    absPath,
+			expected: absPath,
 		},
 	}
 
@@ -311,7 +315,9 @@ func TestResolveHomeDir(t *testing.T) {
 
 func TestReadFile(t *testing.T) {
 	fileName := createTempFile(t, "", "test_read_file")
-	defer cleanupTempDir(t, fileName)
+	t.Cleanup(func() {
+		cleanupTempDir(t, fileName)
+	})
 	testcases := []struct {
 		name        string
 		input       string
