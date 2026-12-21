@@ -132,9 +132,8 @@ dapr mtls renew-cert -k --valid-until <no of days> --restart
 				"Certificate rotation is successful! Your new certificate is valid through %s", expiry.Format(time.RFC1123))
 
 			if restartDaprServices {
-				restartControlPlaneService()
-				if err != nil {
-					print.FailureStatusEvent(os.Stdout, "%s", err.Error())
+				if err := restartControlPlaneService(); err != nil {
+					print.FailureStatusEvent(os.Stderr, "%s", err.Error())
 					os.Exit(1)
 				}
 			}
@@ -179,7 +178,7 @@ func restartControlPlaneService() error {
 	}
 	namespace, err := kubernetes.GetDaprNamespace()
 	if err != nil {
-		print.FailureStatusEvent(os.Stdout, "Failed to fetch Dapr namespace")
+		return fmt.Errorf("failed to fetch Dapr namespace: %w", err)
 	}
 
 	errs := make([]error, len(controlPlaneServices))

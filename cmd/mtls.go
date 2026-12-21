@@ -85,7 +85,7 @@ dapr mtls expiry
 		expiry, err := kubernetes.Expiry()
 		if err != nil {
 			print.FailureStatusEvent(os.Stderr, "error getting root cert expiry: %s", err)
-			return
+			os.Exit(1)
 		}
 
 		duration := int(expiry.Sub(time.Now().UTC()).Hours())

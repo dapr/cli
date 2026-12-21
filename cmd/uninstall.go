@@ -93,6 +93,7 @@ dapr uninstall --runtime-path <path-to-install-directory>
 
 		if err != nil {
 			print.FailureStatusEvent(os.Stderr, "Error removing Dapr: %s", err)
+			os.Exit(1)
 		} else {
 			print.SuccessStatusEvent(os.Stdout, "Dapr has been removed successfully")
 		}
