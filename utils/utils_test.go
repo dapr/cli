@@ -213,6 +213,8 @@ func TestGetAbsPath(t *testing.T) {
 	ex, err := os.Executable()
 	assert.NoError(t, err)
 	baseDir := filepath.Dir(ex)
+	// baseDir is absolute, so this path is absolute on every OS.
+	absPath := filepath.Join(baseDir, "absolute", "path")
 
 	testcases := []struct {
 		name     string
@@ -236,8 +238,8 @@ func TestGetAbsPath(t *testing.T) {
 		},
 		{
 			name:     "absolute path",
-			input:    "/absolute/path",
-			expected: "/absolute/path",
+			input:    absPath,
+			expected: absPath,
 		},
 	}
 
