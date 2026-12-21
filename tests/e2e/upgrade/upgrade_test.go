@@ -30,9 +30,9 @@ type upgradePath struct {
 }
 
 const (
-	latestRuntimeVersion         = "1.19.1"
-	latestRuntimeVersionMinusOne = "1.18.10"
-	latestRuntimeVersionMinusTwo = "1.17.19"
+	latestRuntimeVersion         = "1.19.3"
+	latestRuntimeVersionMinusOne = "1.18.12"
+	latestRuntimeVersionMinusTwo = "1.17.21"
 )
 
 var supportedUpgradePaths = []upgradePath{
