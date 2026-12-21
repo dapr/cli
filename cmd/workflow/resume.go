@@ -47,7 +47,7 @@ var ResumeCmd = &cobra.Command{
 		}
 
 		if err = workflow.Resume(ctx, opts); err != nil {
-			print.FailureStatusEvent(os.Stderr, err.Error())
+			print.FailureStatusEvent(os.Stderr, "%s", err.Error())
 			os.Exit(1)
 		}
 

@@ -47,7 +47,7 @@ dapr version --output json
 			// json output.
 			b, err := json.Marshal(daprVer)
 			if err != nil {
-				print.FailureStatusEvent(os.Stderr, err.Error())
+				print.FailureStatusEvent(os.Stderr, "%s", err.Error())
 				os.Exit(1)
 			}
 			fmt.Printf("%s\n", string(b))

@@ -14,7 +14,6 @@ limitations under the License.
 package cmd
 
 import (
-	"fmt"
 	"os"
 	"strings"
 
@@ -93,7 +92,8 @@ dapr uninstall --runtime-path <path-to-install-directory>
 		}
 
 		if err != nil {
-			print.FailureStatusEvent(os.Stderr, fmt.Sprintf("Error removing Dapr: %s", err))
+			print.FailureStatusEvent(os.Stderr, "Error removing Dapr: %s", err)
+			os.Exit(1)
 		} else {
 			print.SuccessStatusEvent(os.Stdout, "Dapr has been removed successfully")
 		}

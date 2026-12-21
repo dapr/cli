@@ -129,12 +129,11 @@ dapr mtls renew-cert -k --valid-until <no of days> --restart
 				logErrorAndExit(err)
 			}
 			print.SuccessStatusEvent(os.Stdout,
-				"Certificate rotation is successful! Your new certificate is valid through "+expiry.Format(time.RFC1123))
+				"Certificate rotation is successful! Your new certificate is valid through %s", expiry.Format(time.RFC1123))
 
 			if restartDaprServices {
-				restartControlPlaneService()
-				if err != nil {
-					print.FailureStatusEvent(os.Stdout, err.Error())
+				if err := restartControlPlaneService(); err != nil {
+					print.FailureStatusEvent(os.Stderr, "%s", err.Error())
 					os.Exit(1)
 				}
 			}
@@ -165,7 +164,7 @@ func checkReqFlagArgsEmpty(params ...string) bool {
 
 func logErrorAndExit(err error) {
 	err = fmt.Errorf("certificate rotation failed: %w", err)
-	print.FailureStatusEvent(os.Stderr, err.Error())
+	print.FailureStatusEvent(os.Stderr, "%s", err.Error())
 	os.Exit(1)
 }
 
@@ -179,7 +178,7 @@ func restartControlPlaneService() error {
 	}
 	namespace, err := kubernetes.GetDaprNamespace()
 	if err != nil {
-		print.FailureStatusEvent(os.Stdout, "Failed to fetch Dapr namespace")
+		return fmt.Errorf("failed to fetch Dapr namespace: %w", err)
 	}
 
 	errs := make([]error, len(controlPlaneServices))
@@ -196,10 +195,10 @@ func restartControlPlaneService() error {
 				return
 			}
 			if strings.TrimSpace(out) == "" {
-				print.InfoStatusEvent(os.Stdout, fmt.Sprintf("%s is not deployed, skipping restart", name))
+				print.InfoStatusEvent(os.Stdout, "%s is not deployed, skipping restart", name)
 				return
 			}
-			print.InfoStatusEvent(os.Stdout, fmt.Sprintf("Restarting %s..", name))
+			print.InfoStatusEvent(os.Stdout, "Restarting %s..", name)
 			_, err = utils.RunCmdAndWait("kubectl", "rollout", "restart", "-n", namespace, name)
 			if err != nil {
 				errs[i] = fmt.Errorf("error in restarting %s. Error is %w", name, err)
