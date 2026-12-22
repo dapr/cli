@@ -34,13 +34,13 @@ func outputList(list interface{}, length int) {
 	if outputFormat == "json" || outputFormat == "yaml" {
 		err := utils.PrintDetail(os.Stdout, outputFormat, list)
 		if err != nil {
-			print.FailureStatusEvent(os.Stderr, err.Error())
+			print.FailureStatusEvent(os.Stderr, "%s", err.Error())
 			os.Exit(1)
 		}
 	} else {
 		table, err := gocsv.MarshalString(list)
 		if err != nil {
-			print.FailureStatusEvent(os.Stderr, err.Error())
+			print.FailureStatusEvent(os.Stderr, "%s", err.Error())
 			os.Exit(1)
 		}
 
@@ -87,7 +87,7 @@ dapr list -k --all-namespaces
 
 			list, err := kubernetes.List(resourceNamespace)
 			if err != nil {
-				print.FailureStatusEvent(os.Stderr, err.Error())
+				print.FailureStatusEvent(os.Stderr, "%s", err.Error())
 				os.Exit(1)
 			}
 
@@ -95,7 +95,7 @@ dapr list -k --all-namespaces
 		} else {
 			list, err := standalone.List()
 			if err != nil {
-				print.FailureStatusEvent(os.Stderr, err.Error())
+				print.FailureStatusEvent(os.Stderr, "%s", err.Error())
 				os.Exit(1)
 			}
 

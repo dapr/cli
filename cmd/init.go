@@ -15,7 +15,6 @@ package cmd
 
 import (
 	"errors"
-	"fmt"
 	"os"
 	"strings"
 
@@ -38,6 +37,7 @@ var (
 	runtimeVersion                     string
 	allNamespaces                      bool
 	initNamespace                      string
+	initReleaseName                    string
 	resourceNamespace                  string
 	enableMTLS                         bool
 	enableHA                           bool
@@ -74,6 +74,9 @@ dapr init -k
 
 # Initialize Dapr in Kubernetes in dev mode
 dapr init -k --dev
+
+# Initialize Dapr in Kubernetes using a custom Helm release name
+dapr init -k --release-name my-dapr
 
 # Initialize Dapr in Kubernetes and wait for the installation to complete (default timeout is 300s/5m)
 dapr init -k --wait --timeout 600
@@ -144,6 +147,7 @@ dapr init --redis-stack
 
 			config := kubernetes.InitConfiguration{
 				Namespace:                 initNamespace,
+				ReleaseName:               initReleaseName,
 				Version:                   runtimeVersion,
 				EnableMTLS:                enableMTLS,
 				EnableHA:                  enableHA,
@@ -162,7 +166,7 @@ dapr init --redis-stack
 				print.FailureStatusEvent(os.Stderr, "%s", err.Error())
 				os.Exit(1)
 			}
-			print.SuccessStatusEvent(os.Stdout, fmt.Sprintf("Success! Dapr has been installed to namespace %s. To verify, run `dapr status -k' in your terminal. To get started, go here: https://docs.dapr.io/getting-started", config.Namespace))
+			print.SuccessStatusEvent(os.Stdout, "Success! Dapr has been installed to namespace %s. To verify, run `dapr status -k` in your terminal. To get started, go here: https://docs.dapr.io/getting-started", config.Namespace)
 		} else {
 			dockerNetwork := ""
 			imageRegistryURI := ""
@@ -247,6 +251,7 @@ func init() {
 	InitCmd.Flags().BoolVarP(&slimMode, "slim", "s", false, "Install the self-hosted binaries and a SQLite state store without containers. The dapr run command starts the placement and scheduler services when they are not running")
 	InitCmd.Flags().StringVarP(&runtimeVersion, "runtime-version", "", defaultRuntimeVersion, "The version of the Dapr runtime to install, for example: 1.0.0")
 	InitCmd.Flags().StringVarP(&initNamespace, "namespace", "n", "dapr-system", "The Kubernetes namespace to install Dapr in")
+	InitCmd.Flags().StringVarP(&initReleaseName, "release-name", "", "dapr", "The name of the Helm release used to install Dapr in the Kubernetes cluster")
 	InitCmd.Flags().BoolVarP(&enableMTLS, "enable-mtls", "", true, "Enable mTLS in your cluster")
 	InitCmd.Flags().BoolVarP(&enableHA, "enable-ha", "", false, "Enable high availability (HA) mode")
 	InitCmd.Flags().String("network", "", "The Docker network on which to deploy the Dapr runtime")

@@ -53,7 +53,7 @@ dapr upgrade -k --runtime-version 1.16.0
 			imageRegistryURI, err = kubernetes.GetImageRegistry()
 		}
 		if err != nil {
-			print.FailureStatusEvent(os.Stderr, err.Error())
+			print.FailureStatusEvent(os.Stderr, "%s", err.Error())
 			os.Exit(1)
 		}
 		err = kubernetes.Upgrade(kubernetes.UpgradeConfig{

@@ -47,7 +47,7 @@ var MCPServersCmd = &cobra.Command{
 				resourceNamespace = meta_v1.NamespaceAll
 			}
 			if err := kubernetes.PrintMCPServers(mcpServersName, resourceNamespace, mcpServersOutputFormat); err != nil {
-				print.FailureStatusEvent(os.Stderr, err.Error())
+				print.FailureStatusEvent(os.Stderr, "%s", err.Error())
 				os.Exit(1)
 			}
 			return
@@ -60,7 +60,7 @@ var MCPServersCmd = &cobra.Command{
 			return standalone.ListMCPServers(mcpServersResourcesDir)
 		}, mcpServersName, mcpServersOutputFormat)
 		if err != nil {
-			print.FailureStatusEvent(os.Stderr, err.Error())
+			print.FailureStatusEvent(os.Stderr, "%s", err.Error())
 			os.Exit(1)
 		}
 	},

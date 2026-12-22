@@ -52,7 +52,7 @@ var TerminateCmd = &cobra.Command{
 		}
 
 		if err = workflow.Terminate(ctx, opts); err != nil {
-			print.FailureStatusEvent(os.Stderr, err.Error())
+			print.FailureStatusEvent(os.Stderr, "%s", err.Error())
 			os.Exit(1)
 		}
 
