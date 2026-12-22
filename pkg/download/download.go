@@ -197,9 +197,9 @@ func File(dir string, url string) (string, error) {
 	client := http.Client{ //nolint:exhaustruct
 		Timeout: 0,
 		Transport: &http.Transport{ //nolint:exhaustruct
-			Dial: (&net.Dialer{ //nolint:exhaustruct
+			DialContext: (&net.Dialer{ //nolint:exhaustruct
 				Timeout: 30 * time.Second,
-			}).Dial,
+			}).DialContext,
 			TLSHandshakeTimeout:   15 * time.Second,
 			ResponseHeaderTimeout: 15 * time.Second,
 			Proxy:                 http.ProxyFromEnvironment,
