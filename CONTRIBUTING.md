@@ -45,6 +45,10 @@ Before you file an issue, make sure you've checked the following:
     - Many changes to the Dapr runtime may require changes to the API. In that case, the best place to discuss the potential feature is the main [Dapr repo](https://github.com/dapr/dapr).
     - Other examples could include bindings, state stores or entirely new components.
 
+### Working on an existing issue
+
+If you would like to work on an unassigned issue, comment `/assign` on the issue to ask the Dapr bot to assign it to you. The bot is enabled for this repository. See the [Dapr bot reference](https://docs.dapr.io/contributing/daprbot/) for the supported commands. Check the issue's current assignees and discussion before starting work to avoid duplicating someone else's effort.
+
 ## Contributing to Dapr
 
 This section describes the guidelines for contributing code / docs to Dapr.
