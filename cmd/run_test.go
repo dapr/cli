@@ -19,6 +19,11 @@ func TestValidateSchedulerHostAddress(t *testing.T) {
 		assert.Equal(t, "localhost", address)
 	})
 
+	t.Run("test scheduler host address - edge", func(t *testing.T) {
+		address := validateSchedulerHostAddress("edge", "")
+		assert.Equal(t, "localhost", address)
+	})
+
 	t.Run("test scheduler host address - v1.15.0-rc.1", func(t *testing.T) {
 		address := validateSchedulerHostAddress("1.15.0-rc.1", "")
 		assert.Equal(t, "localhost", address)

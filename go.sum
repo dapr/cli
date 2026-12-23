@@ -161,8 +161,8 @@ github.com/dapr/components-contrib v1.19.6 h1:XLPM4HDjeQUO/SOo39gOQH9QalU0Mfmd0l
 github.com/dapr/components-contrib v1.19.6/go.mod h1:AjA2F0cKTmJCNISemw0pxCU0C11PkD/hmiRLI2Wkiv0=
 github.com/dapr/dapr v1.19.4-0.20261222145006-222d82f10412 h1:AF5pW+Rfcbc6MsqUfSObF9cuwbcwURFRt9FxG29wCUo=
 github.com/dapr/dapr v1.19.4-0.20261222145006-222d82f10412/go.mod h1:hn0X3YZNCBN2j/Zd8nW+Hnl+sLVdmpEJyKT47x1+nRs=
-github.com/dapr/durabletask-go v0.15.2 h1:CkYUGFYduxcmtkOKgcePDPzGQw4/2h53yHB6w2ijEmY=
-github.com/dapr/durabletask-go v0.15.2/go.mod h1:SnwjBkQH1IpABxjri/C0TgL08KwTu1UN0hWXG3bpBUw=
+github.com/dapr/durabletask-go v0.16.1-0.20261221163456-ae8875ebffb7 h1:3UU8QJRfErHu35ezlRFh4MHBM0ahqLHHx1DkSIm5dZ8=
+github.com/dapr/durabletask-go v0.16.1-0.20261221163456-ae8875ebffb7/go.mod h1:G87t9SXbSPKOr57jcGsmbMsdyGXxy7eSrvSEmhubUs4=
 github.com/dapr/go-sdk v1.15.0-rc.2 h1:aedbIp70hbgLbAs/IbDZ97B8f9RBwayqdCPhBDbZXBY=
 github.com/dapr/go-sdk v1.15.0-rc.2/go.mod h1:ZRqpPxRApFk3Stf91g6pjOUb5KP8U1LRLBO794HeEXU=
 github.com/dapr/kit v0.19.1 h1:qp/cpmEpDTq75BpX3BzZkgjOfuxVcHzRWXo7+wrxZsY=
