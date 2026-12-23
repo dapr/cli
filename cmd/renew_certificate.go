@@ -44,10 +44,10 @@ func RenewCertificateCmd() *cobra.Command {
 		Short:   "Rotates the Dapr root certificate on your Kubernetes cluster",
 
 		Example: `
-# Generates new root and issuer certificates for kubernetes cluster
+# Generates new root and issuer certificates (ECDSA P-384 keys) for kubernetes cluster
 dapr mtls renew-certificate -k --valid-until <no of days> --restart
 
-# Uses existing private root.key to generate new root and issuer certificates for kubernetes cluster
+# Uses existing private root.key (Ed25519, ECDSA P-256/P-384/P-521 or RSA 2048 to 8192 bits) to generate new root and issuer certificates for kubernetes cluster
 dapr mtls renew-certificate -k --private-key myprivatekey.key --valid-until <no of days>
 
 # Rotates certificate of your kubernetes cluster with provided ca.cert, issuer.crt and issuer.key file path
@@ -100,7 +100,7 @@ dapr mtls renew-cert -k --valid-until <no of days> --restart
 						err = fmt.Errorf("%q flag has incorrect value", "privateKey")
 						logErrorAndExit(err)
 					}
-					print.InfoStatusEvent(os.Stdout, "Using password file to generate root certificate")
+					print.InfoStatusEvent(os.Stdout, "Using private key file to generate root certificate")
 					err = kubernetes.RenewCertificate(kubernetes.RenewCertificateParams{
 						RootPrivateKeyFilePath: privateKey,
 						ValidUntil:             time.Hour * time.Duration(validUntil*24), //nolint:gosec
@@ -142,7 +142,7 @@ dapr mtls renew-cert -k --valid-until <no of days> --restart
 	}
 
 	command.Flags().BoolVarP(&kubernetesMode, "kubernetes", "k", false, "Renews root and issuer certificates of Dapr in a Kubernetes cluster")
-	command.Flags().StringVarP(&privateKey, "private-key", "", "", "The root.key file which is used to generate root certificate")
+	command.Flags().StringVarP(&privateKey, "private-key", "", "", "The PEM encoded root.key file which is used to generate root certificate: Ed25519, ECDSA P-256, P-384 or P-521, or RSA from 2048 to 8192 bits")
 	command.Flags().StringVarP(&caRootCertificateFile, "ca-root-certificate", "", "", "The root certificate file")
 	command.Flags().StringVarP(&issuerPrivateKeyFile, "issuer-private-key", "", "", "The issuer certificate private key")
 	command.Flags().StringVarP(&issuerPublicCertificateFile, "issuer-public-certificate", "", "", "The issuer certificate")
