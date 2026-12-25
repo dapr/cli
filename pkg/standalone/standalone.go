@@ -979,6 +979,10 @@ func installBinary(version, binaryFilePrefix, githubRepo string, info initInfo) 
 		}
 	}
 
+	return installArchive(filepath, dir, binaryFilePrefix)
+}
+
+func installArchive(filepath, dir, binaryFilePrefix string) error {
 	extractedFilePath, err := download.ExtractBinary(filepath, dir, binaryFilePrefix)
 	if err != nil {
 		return err
@@ -988,7 +992,7 @@ func installBinary(version, binaryFilePrefix, githubRepo string, info initInfo) 
 	if !isAirGapInit {
 		err = os.Remove(filepath)
 		if err != nil {
-			return fmt.Errorf("failed to remove archive: %w", err)
+			print.WarningStatusEvent(os.Stdout, "Failed to remove archive: %s", err)
 		}
 	}
 

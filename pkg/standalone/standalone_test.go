@@ -14,8 +14,11 @@ limitations under the License.
 package standalone
 
 import (
+	"archive/tar"
+	"compress/gzip"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -674,4 +677,32 @@ func TestInitSuccessMessage(t *testing.T) {
 		assert.Contains(t, msg, "starts the scheduler service when it is not running.")
 		assert.NotContains(t, msg, "placement and scheduler")
 	})
+}
+
+func TestInstallArchiveIgnoresRemovalFailure(t *testing.T) {
+	if runtime.GOOS == daprWindowsOS || os.Geteuid() == 0 {
+		t.Skip("needs a directory whose files cannot be removed")
+	}
+
+	archiveDir, binDir := t.TempDir(), t.TempDir()
+	archive := filepath.Join(archiveDir, "daprd.tar.gz")
+	f, err := os.Create(archive)
+	require.NoError(t, err)
+	gz := gzip.NewWriter(f)
+	tw := tar.NewWriter(gz)
+	require.NoError(t, tw.WriteHeader(&tar.Header{Name: "daprd", Mode: 0o600, Size: 5}))
+	_, err = tw.Write([]byte("daprd"))
+	require.NoError(t, err)
+	require.NoError(t, tw.Close())
+	require.NoError(t, gz.Close())
+	require.NoError(t, f.Close())
+
+	require.NoError(t, os.Chmod(archiveDir, 0o500))
+	t.Cleanup(func() { os.Chmod(archiveDir, 0o700) })
+
+	require.NoError(t, installArchive(archive, binDir, "daprd"))
+	assert.FileExists(t, archive)
+	info, err := os.Stat(filepath.Join(binDir, "daprd"))
+	require.NoError(t, err)
+	assert.NotZero(t, info.Mode()&0o100, "daprd should be executable")
 }
