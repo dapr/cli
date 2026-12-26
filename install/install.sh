@@ -1,5 +1,11 @@
 #!/usr/bin/env bash
 
+{
+# The rest of this script is one group in braces. bash reads a group up to its
+# closing brace before it runs any of it. Piped in from curl or wget, a download
+# that stops early is then a syntax error and nothing runs. Read line by line,
+# bash would run the part that arrived and exit 0 with the Dapr CLI not installed.
+
 # ------------------------------------------------------------
 # Copyright 2021 The Dapr Authors
 # Licensed under the Apache License, Version 2.0 (the "License");
@@ -244,3 +250,4 @@ installFile
 cleanup
 
 installCompleted
+}
