@@ -16,13 +16,19 @@ limitations under the License.
 package cmd
 
 import (
+	"io"
+	"os"
 	"os/exec"
+	"path/filepath"
 	"syscall"
 	"testing"
 	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+
+	runExec "github.com/dapr/cli/pkg/runexec"
+	"github.com/dapr/cli/pkg/standalone"
 )
 
 // TestKillProcessGroup_KillsEntireGroup verifies that killProcessGroup terminates all
@@ -94,4 +100,33 @@ func TestKillProcessGroup_LeaderExitedGroupAlive(t *testing.T) {
 	assert.Eventually(t, func() bool {
 		return syscall.Kill(-leaderPGID, 0) == syscall.ESRCH
 	}, 2*time.Second, 50*time.Millisecond, "process group should be gone after leader exits")
+}
+
+// TestStartAppProcess_LongOutputLine verifies that an app which prints a single
+// line longer than the scanner limit is not left blocked on a full pipe.
+func TestStartAppProcess_LongOutputLine(t *testing.T) {
+	doneFile := filepath.Join(t.TempDir(), "done")
+	appCmd := exec.Command("sh", "-c", "head -c 1000000 /dev/zero | tr '\\0' a; echo; touch "+doneFile)
+	t.Cleanup(func() {
+		if appCmd.Process != nil {
+			_ = appCmd.Process.Kill()
+		}
+	})
+
+	runE := &runExec.RunExec{
+		AppID: "longline",
+		AppCMD: &runExec.CmdProcess{
+			Command:      appCmd,
+			OutputWriter: io.Discard,
+			ErrorWriter:  io.Discard,
+		},
+	}
+	appRunning := make(chan bool, 1)
+	go startAppProcess(&standalone.RunConfig{}, runE, appRunning, make(chan os.Signal, 1), make(chan error, 1))
+	require.True(t, <-appRunning)
+
+	assert.Eventually(t, func() bool {
+		_, err := os.Stat(doneFile)
+		return err == nil
+	}, 10*time.Second, 50*time.Millisecond, "app should not block on its output")
 }
