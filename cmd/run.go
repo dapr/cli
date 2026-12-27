@@ -922,6 +922,21 @@ func stopDaprdAndAppProcesses(runState *runExec.RunExec) bool {
 	return exitWithError
 }
 
+// printAppOutput writes each line that the app prints to w, until the pipe closes.
+// It does not use bufio.Scanner, which stops reading at a line over 64KB and blocks the app on a full pipe.
+func printAppOutput(pipe io.Reader, w io.Writer, appID string) {
+	reader := bufio.NewReader(pipe)
+	for {
+		line, err := reader.ReadString('\n')
+		if line != "" {
+			fmt.Fprintln(w, print.Blue(fmt.Sprintf("== APP - %s == %s", appID, strings.TrimRight(line, "\r\n"))))
+		}
+		if err != nil {
+			return
+		}
+	}
+}
+
 // startAppsProcess, starts the App process and calls wait in a goroutine
 // This function should be called as a goroutine.
 func startAppProcess(runConfig *standalone.RunConfig, runE *runExec.RunExec,
@@ -948,20 +963,8 @@ func startAppProcess(runConfig *standalone.RunConfig, runE *runExec.RunExec,
 		return
 	}
 
-	errScanner := bufio.NewScanner(stdErrPipe)
-	outScanner := bufio.NewScanner(stdOutPipe)
-	go func() {
-		for errScanner.Scan() {
-			fmt.Fprintln(runE.AppCMD.ErrorWriter, print.Blue(fmt.Sprintf("== APP - %s == %s", runE.AppID,
-				errScanner.Text())))
-		}
-	}()
-
-	go func() {
-		for outScanner.Scan() {
-			fmt.Fprintln(runE.AppCMD.OutputWriter, print.Blue(fmt.Sprintf("== APP - %s == %s", runE.AppID, outScanner.Text())))
-		}
-	}()
+	go printAppOutput(stdErrPipe, runE.AppCMD.ErrorWriter, runE.AppID)
+	go printAppOutput(stdOutPipe, runE.AppCMD.OutputWriter, runE.AppID)
 
 	err := runE.AppCMD.Command.Start()
 	if err != nil {
