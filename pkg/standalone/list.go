@@ -21,6 +21,7 @@ import (
 
 	ps "github.com/mitchellh/go-ps"
 	process "github.com/shirou/gopsutil/process"
+	"k8s.io/apimachinery/pkg/api/resource"
 
 	"github.com/dapr/dapr/pkg/runtime"
 
@@ -124,9 +125,9 @@ func List() ([]ListOutput, error) {
 				enableMetrics = true
 			}
 
-			maxRequestBodySize := getIntArg(argumentsMap, "max-body-size", runtime.DefaultMaxRequestBodySize)
+			maxRequestBodySize := getIntArg(argumentsMap, "--max-body-size", runtime.DefaultMaxRequestBodySize)
 
-			httpReadBufferSize := getIntArg(argumentsMap, "read-buffer-size", runtime.DefaultReadBufferSize)
+			httpReadBufferSize := getIntArg(argumentsMap, "--read-buffer-size", runtime.DefaultReadBufferSize)
 
 			appID := argumentsMap["--app-id"]
 			appCmd := ""
@@ -199,11 +200,12 @@ func List() ([]ListOutput, error) {
 }
 
 // getIntArg returns the value of the argument as an integer.
+// The value can be a quantity with a unit, such as 4Mi, as "dapr run" passes the size flags.
 // If the argument is not set, or is not an integer, it returns the default value.
 func getIntArg(argMap map[string]string, argKey string, argDef int) int {
 	if arg, ok := argMap[argKey]; ok {
-		if argInt, err := strconv.Atoi(arg); err == nil {
-			return argInt
+		if q, err := resource.ParseQuantity(arg); err == nil {
+			return int(q.Value())
 		}
 	}
 	return argDef
