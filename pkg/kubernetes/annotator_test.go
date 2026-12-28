@@ -341,6 +341,53 @@ func TestAnnotate(t *testing.T) {
 	}
 }
 
+func TestAnnotatePodTemplateWithoutMetadata(t *testing.T) {
+	annotate := func(input string) string {
+		var out bytes.Buffer
+		err := NewK8sAnnotator(K8sAnnotatorConfig{}).Annotate([]io.Reader{strings.NewReader(input)}, &out, NewAnnotateOptions(WithAppID("test-app")))
+		assert.NoError(t, err)
+		return out.String()
+	}
+
+	assert.YAMLEq(t, `
+apiVersion: batch/v1
+kind: Job
+metadata: {name: myjob}
+spec:
+  template:
+    metadata: {annotations: {dapr.io/enabled: "true", dapr.io/app-id: test-app}}
+    spec: {restartPolicy: Never}
+`, annotate(`
+apiVersion: batch/v1
+kind: Job
+metadata: {name: myjob}
+spec:
+  template:
+    spec: {restartPolicy: Never}
+`))
+
+	assert.YAMLEq(t, `
+apiVersion: batch/v1
+kind: CronJob
+metadata: {name: mycronjob}
+spec:
+  jobTemplate:
+    spec:
+      template:
+        metadata: {annotations: {dapr.io/enabled: "true", dapr.io/app-id: test-app}}
+        spec: {restartPolicy: Never}
+`, annotate(`
+apiVersion: batch/v1
+kind: CronJob
+metadata: {name: mycronjob}
+spec:
+  jobTemplate:
+    spec:
+      template:
+        spec: {restartPolicy: Never}
+`))
+}
+
 func TestGetDaprAnnotations(t *testing.T) {
 	t.Run("get dapr annotations", func(t *testing.T) {
 		appID := "test-app"
