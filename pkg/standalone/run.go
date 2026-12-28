@@ -67,10 +67,10 @@ type SharedRunConfig struct {
 	// Specifically omitted from annotations see https://github.com/dapr/cli/issues/1324
 	ConfigFile         string `arg:"config" yaml:"configFilePath"`
 	AppProtocol        string `arg:"app-protocol" annotation:"dapr.io/app-protocol" yaml:"appProtocol" default:"http"`
-	APIListenAddresses string `arg:"dapr-listen-addresses" annotation:"dapr.io/sidecar-listen-address" yaml:"apiListenAddresses"`
+	APIListenAddresses string `arg:"dapr-listen-addresses" annotation:"dapr.io/sidecar-listen-addresses" yaml:"apiListenAddresses"`
 	EnableProfiling    bool   `arg:"enable-profiling" annotation:"dapr.io/enable-profiling" yaml:"enableProfiling"`
-	LogLevel           string `arg:"log-level" annotation:"dapr.io.log-level" yaml:"logLevel"`
-	MaxConcurrency     int    `arg:"app-max-concurrency" annotation:"dapr.io/app-max-concurrerncy" yaml:"appMaxConcurrency" default:"-1"`
+	LogLevel           string `arg:"log-level" annotation:"dapr.io/log-level" yaml:"logLevel"`
+	MaxConcurrency     int    `arg:"app-max-concurrency" annotation:"dapr.io/app-max-concurrency" yaml:"appMaxConcurrency" default:"-1"`
 	// Speicifcally omitted from annotations similar to config file path above.
 	// Pointer string to distinguish omitted (nil) vs explicitly empty (disable) vs value provided
 	PlacementHostAddr *string `arg:"placement-host-address" yaml:"placementHostAddress"`
@@ -565,22 +565,34 @@ func (config *RunConfig) GetEnv() map[string]string {
 
 func (config *RunConfig) GetAnnotations() map[string]string {
 	annotations := map[string]string{}
-	schema := reflect.ValueOf(*config)
+	addAnnotationsFromSchema(reflect.ValueOf(*config), annotations)
+	return annotations
+}
+
+// addAnnotationsFromSchema adds the annotations of the config struct and of its embedded structs.
+func addAnnotationsFromSchema(schema reflect.Value, annotations map[string]string) {
 	for i := range schema.NumField() {
-		valueField := schema.Field(i).Interface()
 		typeField := schema.Type().Field(i)
+		if typeField.Type.Kind() == reflect.Struct {
+			addAnnotationsFromSchema(schema.Field(i), annotations)
+			continue
+		}
 		key := typeField.Tag.Get("annotation")
 		if len(key) == 0 {
 			continue
 		}
+		valueField := schema.Field(i).Interface()
 		if value, ok := valueField.(int); ok && value <= 0 {
 			// ignore unset numeric variables.
 			continue
 		}
-		value := fmt.Sprintf("%v", reflect.ValueOf(valueField))
+		value := fmt.Sprintf("%v", valueField)
+		if value == "" {
+			// ignore unset string variables.
+			continue
+		}
 		annotations[key] = value
 	}
-	return annotations
 }
 
 func GetDaprCommand(config *RunConfig) (*exec.Cmd, error) {

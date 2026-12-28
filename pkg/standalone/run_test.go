@@ -267,3 +267,33 @@ func TestLocalServicesEnabled(t *testing.T) {
 		}
 	})
 }
+
+func TestGetAnnotations(t *testing.T) {
+	cfg := &RunConfig{
+		AppID:   "testapp",
+		AppPort: 3000,
+		SharedRunConfig: SharedRunConfig{
+			AppProtocol:        "grpc",
+			APIListenAddresses: "0.0.0.0",
+			LogLevel:           "debug",
+			MaxConcurrency:     5,
+			EnableAPILogging:   true,
+			EnableAppHealth:    true,
+			AppHealthInterval:  7,
+			MaxRequestBodySize: "8Mi",
+		},
+	}
+	assert.Equal(t, map[string]string{
+		"dapr.io/app-id":                    "testapp",
+		"dapr.io/app-port":                  "3000",
+		"dapr.io/app-protocol":              "grpc",
+		"dapr.io/sidecar-listen-addresses":  "0.0.0.0",
+		"dapr.io/log-level":                 "debug",
+		"dapr.io/app-max-concurrency":       "5",
+		"dapr.io/enable-api-logging":        "true",
+		"dapr.io/enable-app-health-check":   "true",
+		"dapr.io/app-health-probe-interval": "7",
+		"dapr.io/max-body-size":             "8Mi",
+		"dapr.io/enable-profiling":          "false",
+	}, cfg.GetAnnotations())
+}
