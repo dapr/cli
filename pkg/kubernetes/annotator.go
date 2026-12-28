@@ -362,7 +362,10 @@ func (p *K8sAnnotator) annotateYAML(input []byte, config AnnotateOptions) ([]byt
 	if err != nil {
 		return nil, false, err
 	}
-	annotatedAsJSON, err := patch.Apply(inputAsJSON)
+	// The pod template of a job or a cronjob often has no metadata.
+	applyOptions := jsonpatch.NewApplyOptions()
+	applyOptions.EnsurePathExistsOnAdd = true
+	annotatedAsJSON, err := patch.ApplyWithOptions(inputAsJSON, applyOptions)
 	if err != nil {
 		return nil, false, err
 	}
