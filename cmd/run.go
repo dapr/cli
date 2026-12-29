@@ -15,17 +15,20 @@ package cmd
 
 import (
 	"bufio"
+	"context"
 	"errors"
 	"fmt"
 	"io"
 	"os"
 	"os/exec"
+	"os/signal"
 	"path/filepath"
 	"runtime"
 	"slices"
 	"strconv"
 	"strings"
 	"sync/atomic"
+	"syscall"
 	"time"
 
 	"golang.org/x/mod/semver"
@@ -253,6 +256,9 @@ dapr run --run-file /path/to/directory -k
 
 		sigCh := make(chan os.Signal, 1)
 		daprsyscall.SetupShutdownNotify(sigCh)
+		// sigCh keeps the signal for the shutdown below. ctx stops the startup steps that wait for daprd.
+		ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGTERM, syscall.SIGINT)
+		defer stop()
 
 		// A slim installation has the placement and scheduler binaries, but nothing runs them.
 		localServices := newLocalServices(cmdruntime.GetDaprRuntimePath())
@@ -325,7 +331,7 @@ dapr run --run-file /path/to/directory -k
 				if unixDomainSocket != "" {
 					httpSocket := utils.GetSocket(unixDomainSocket, output.AppID, "http")
 					print.InfoStatusEvent(os.Stdout, "Checking if Dapr sidecar is listening on HTTP socket %v", httpSocket)
-					err = utils.IsDaprListeningOnSocket(httpSocket, time.Duration(runtimeWaitTimeoutInSeconds)*time.Second)
+					err = utils.IsDaprListeningOnSocket(ctx, httpSocket, time.Duration(runtimeWaitTimeoutInSeconds)*time.Second)
 					if err != nil {
 						sidecarUp = false
 						print.WarningStatusEvent(os.Stdout, "Dapr sidecar is not listening on HTTP socket: %s", err.Error())
@@ -333,7 +339,7 @@ dapr run --run-file /path/to/directory -k
 
 					grpcSocket := utils.GetSocket(unixDomainSocket, output.AppID, "grpc")
 					print.InfoStatusEvent(os.Stdout, "Checking if Dapr sidecar is listening on GRPC socket %v", grpcSocket)
-					err = utils.IsDaprListeningOnSocket(grpcSocket, time.Duration(runtimeWaitTimeoutInSeconds)*time.Second)
+					err = utils.IsDaprListeningOnSocket(ctx, grpcSocket, time.Duration(runtimeWaitTimeoutInSeconds)*time.Second)
 					if err != nil {
 						sidecarUp = false
 						print.WarningStatusEvent(os.Stdout, "Dapr sidecar is not listening on GRPC socket: %s", err.Error())
@@ -341,14 +347,14 @@ dapr run --run-file /path/to/directory -k
 
 				} else {
 					print.InfoStatusEvent(os.Stdout, "Checking if Dapr sidecar is listening on HTTP port %v", output.DaprHTTPPort)
-					err = utils.IsDaprListeningOnPort(output.DaprHTTPPort, time.Duration(runtimeWaitTimeoutInSeconds)*time.Second)
+					err = utils.IsDaprListeningOnPort(ctx, output.DaprHTTPPort, time.Duration(runtimeWaitTimeoutInSeconds)*time.Second)
 					if err != nil {
 						sidecarUp = false
 						print.WarningStatusEvent(os.Stdout, "Dapr sidecar is not listening on HTTP port: %s", err.Error())
 					}
 
 					print.InfoStatusEvent(os.Stdout, "Checking if Dapr sidecar is listening on GRPC port %v", output.DaprGRPCPort)
-					err = utils.IsDaprListeningOnPort(output.DaprGRPCPort, time.Duration(runtimeWaitTimeoutInSeconds)*time.Second)
+					err = utils.IsDaprListeningOnPort(ctx, output.DaprGRPCPort, time.Duration(runtimeWaitTimeoutInSeconds)*time.Second)
 					if err != nil {
 						sidecarUp = false
 						print.WarningStatusEvent(os.Stdout, "Dapr sidecar is not listening on GRPC port: %s", err.Error())
@@ -368,7 +374,7 @@ dapr run --run-file /path/to/directory -k
 		<-daprRunning
 
 		go func() {
-			if output.AppCMD == nil {
+			if output.AppCMD == nil || ctx.Err() != nil {
 				appRunning <- true
 				return
 			}
@@ -411,7 +417,7 @@ dapr run --run-file /path/to/directory -k
 		}
 
 		// Metadata API is only available if app has started listening to port, so wait for app to start before calling metadata API.
-		err = metadata.Put(output.DaprHTTPPort, "cliPID", strconv.Itoa(os.Getpid()), output.AppID, unixDomainSocket)
+		err = metadata.Put(ctx, output.DaprHTTPPort, "cliPID", strconv.Itoa(os.Getpid()), output.AppID, unixDomainSocket)
 		if err != nil {
 			print.WarningStatusEvent(os.Stdout, "Could not update sidecar metadata for cliPID: %s", err.Error())
 		}
@@ -419,7 +425,7 @@ dapr run --run-file /path/to/directory -k
 		if output.AppCMD != nil {
 			if output.AppCMD.Process != nil {
 				print.InfoStatusEvent(os.Stdout, "Updating metadata for appPID: %d", output.AppCMD.Process.Pid)
-				err = metadata.Put(output.DaprHTTPPort, "appPID", strconv.Itoa(output.AppCMD.Process.Pid), output.AppID, unixDomainSocket)
+				err = metadata.Put(ctx, output.DaprHTTPPort, "appPID", strconv.Itoa(output.AppCMD.Process.Pid), output.AppID, unixDomainSocket)
 				if err != nil {
 					print.WarningStatusEvent(os.Stdout, "Could not update sidecar metadata for appPID: %s", err.Error())
 				}
@@ -427,13 +433,13 @@ dapr run --run-file /path/to/directory -k
 
 			appCommand := strings.Join(args, " ")
 			print.InfoStatusEvent(os.Stdout, "Updating metadata for app command: %s", appCommand)
-			err = metadata.Put(output.DaprHTTPPort, "appCommand", appCommand, output.AppID, unixDomainSocket)
+			err = metadata.Put(ctx, output.DaprHTTPPort, "appCommand", appCommand, output.AppID, unixDomainSocket)
 			if err != nil {
 				print.WarningStatusEvent(os.Stdout, "Could not update sidecar metadata for appCommand: %s", err.Error())
 			} else {
 				print.SuccessStatusEvent(os.Stdout, "You're up and running! Both Dapr and your app logs will appear here.\n")
 			}
-		} else {
+		} else if ctx.Err() == nil {
 			print.SuccessStatusEvent(os.Stdout, "You're up and running! Dapr logs will appear here.\n")
 		}
 
@@ -558,6 +564,9 @@ func executeRun(runTemplateName, runFilePath string, apps []runfileconfig.App) (
 	// setup shutdown notify channel.
 	sigCh := make(chan os.Signal, 1)
 	daprsyscall.SetupShutdownNotify(sigCh)
+	// sigCh keeps the signal for the shutdown below. ctx stops the startup steps that wait for daprd.
+	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGTERM, syscall.SIGINT)
+	defer stop()
 
 	runStates := make([]*runExec.RunExec, 0, len(apps))
 
@@ -642,7 +651,7 @@ func executeRun(runTemplateName, runFilePath string, apps []runfileconfig.App) (
 			appLogWriter = runfileconfig.GetLogWriter(app.AppLogWriteCloser, app.AppLogDestination)
 		}
 		customAppLogWriter = print.CustomLogWriter{W: appLogWriter}
-		runState, err := startDaprdAndAppProcesses(&runConfig, app.AppDirPath, sigCh,
+		runState, err := startDaprdAndAppProcesses(ctx, &runConfig, app.AppDirPath, sigCh,
 			daprdLogWriterCloser, daprdLogWriterCloser, customAppLogWriter, customAppLogWriter)
 		if err != nil {
 			print.StatusEvent(appDaprdWriter, print.LogFailure, "Error starting Dapr and app (%q): %s", app.AppID, err.Error())
@@ -653,32 +662,36 @@ func executeRun(runTemplateName, runFilePath string, apps []runfileconfig.App) (
 		runStates = append(runStates, runState)
 
 		// Metadata API is only available if app has started listening to port, so wait for app to start before calling metadata API.
-		putCLIProcessIDInMeta(runState, os.Getpid())
+		putCLIProcessIDInMeta(ctx, runState, os.Getpid())
 
 		// Update extended metadata with run file path.
-		putRunFilePathInMeta(runState, runFilePath)
+		putRunFilePathInMeta(ctx, runState, runFilePath)
 
 		// Update extended metadata with run file path.
-		putRunTemplateNameInMeta(runState, runTemplateName)
+		putRunTemplateNameInMeta(ctx, runState, runTemplateName)
 
 		// Update extended metadata with app log file path.
 		if app.AppLogDestination != standalone.Console {
-			putAppLogFilePathInMeta(runState, app.AppLogFileName)
+			putAppLogFilePathInMeta(ctx, runState, app.AppLogFileName)
 		}
 
 		// Update extended metadata with daprd log file path.
 		if app.DaprdLogDestination != standalone.Console {
-			putDaprLogFilePathInMeta(runState, app.DaprdLogFileName)
+			putDaprLogFilePathInMeta(ctx, runState, app.DaprdLogFileName)
 		}
 
 		if runState.AppCMD.Command != nil {
-			putAppCommandInMeta(runConfig, runState)
+			putAppCommandInMeta(ctx, runConfig, runState)
 
 			if runState.AppCMD.Command.Process != nil {
-				putAppProcessIDInMeta(runState)
+				putAppProcessIDInMeta(ctx, runState)
 				// Attach a windows job object to the app process.
 				utils.AttachJobObjectToProcess(strconv.Itoa(os.Getpid()), runState.AppCMD.Command.Process)
 			}
+		}
+
+		if ctx.Err() != nil {
+			break
 		}
 
 		print.StatusEvent(runState.DaprCMD.OutputWriter, print.LogSuccess, "You're up and running! Dapr logs will appear here.\n")
@@ -802,7 +815,7 @@ func getRunConfigFromRunFile(runFilePath string) (runfileconfig.RunFileConfig, [
 
 // startDaprdAndAppProcesses is a function to start the App process and the associated Daprd process.
 // This should be called as a blocking function call.
-func startDaprdAndAppProcesses(runConfig *standalone.RunConfig, commandDir string, sigCh chan os.Signal,
+func startDaprdAndAppProcesses(ctx context.Context, runConfig *standalone.RunConfig, commandDir string, sigCh chan os.Signal,
 	daprdOutputWriter io.Writer, daprdErrorWriter io.Writer,
 	appOutputWriter io.Writer, appErrorWriter io.Writer,
 ) (*runExec.RunExec, error) {
@@ -843,13 +856,18 @@ func startDaprdAndAppProcesses(runConfig *standalone.RunConfig, commandDir strin
 	startErrChan := make(chan error, 1)
 
 	// Start daprd process.
-	go startDaprdProcess(runConfig, runState, daprRunning, sigCh, startErrChan)
+	go startDaprdProcess(ctx, runConfig, runState, daprRunning, sigCh, startErrChan)
 
 	// Wait for daprRunning channel output.
 	if daprStarted := <-daprRunning; !daprStarted {
 		startErr := <-startErrChan
 		print.StatusEvent(daprdErrorWriter, print.LogFailure, "Error starting daprd process: %s", startErr.Error())
 		return nil, startErr
+	}
+
+	if ctx.Err() != nil {
+		// Interrupted while daprd was starting. The caller stops daprd.
+		return runState, nil
 	}
 
 	// No application command is present.
@@ -987,7 +1005,7 @@ func startAppProcess(runConfig *standalone.RunConfig, runE *runExec.RunExec,
 
 // startDaprdProcess, starts the Daprd process and calls wait in a goroutine
 // This function should be called as a goroutine.
-func startDaprdProcess(runConfig *standalone.RunConfig, runE *runExec.RunExec,
+func startDaprdProcess(ctx context.Context, runConfig *standalone.RunConfig, runE *runExec.RunExec,
 	daprRunning chan bool, sigCh chan os.Signal, errorChan chan error,
 ) {
 	var startInfo string
@@ -1035,7 +1053,7 @@ func startDaprdProcess(runConfig *standalone.RunConfig, runE *runExec.RunExec,
 		if runConfig.UnixDomainSocket != "" {
 			httpSocket := utils.GetSocket(runConfig.UnixDomainSocket, runE.AppID, "http")
 			print.StatusEvent(runE.DaprCMD.OutputWriter, print.LogInfo, "Checking if Dapr sidecar is listening on HTTP socket %v", httpSocket)
-			err = utils.IsDaprListeningOnSocket(httpSocket, time.Duration(runtimeWaitTimeoutInSeconds)*time.Second)
+			err = utils.IsDaprListeningOnSocket(ctx, httpSocket, time.Duration(runtimeWaitTimeoutInSeconds)*time.Second)
 			if err != nil {
 				sidecarUp = false
 				print.StatusEvent(runE.DaprCMD.OutputWriter, print.LogWarning, "Dapr sidecar is not listening on HTTP socket: %s", err.Error())
@@ -1043,21 +1061,21 @@ func startDaprdProcess(runConfig *standalone.RunConfig, runE *runExec.RunExec,
 
 			grpcSocket := utils.GetSocket(runConfig.UnixDomainSocket, runE.AppID, "grpc")
 			print.StatusEvent(runE.DaprCMD.OutputWriter, print.LogInfo, "Checking if Dapr sidecar is listening on GRPC socket %v", grpcSocket)
-			err = utils.IsDaprListeningOnSocket(grpcSocket, time.Duration(runtimeWaitTimeoutInSeconds)*time.Second)
+			err = utils.IsDaprListeningOnSocket(ctx, grpcSocket, time.Duration(runtimeWaitTimeoutInSeconds)*time.Second)
 			if err != nil {
 				sidecarUp = false
 				print.StatusEvent(runE.DaprCMD.OutputWriter, print.LogWarning, "Dapr sidecar is not listening on GRPC socket: %s", err.Error())
 			}
 		} else {
 			print.StatusEvent(runE.DaprCMD.OutputWriter, print.LogInfo, "Checking if Dapr sidecar is listening on HTTP port %v", runE.DaprHTTPPort)
-			err = utils.IsDaprListeningOnPort(runE.DaprHTTPPort, time.Duration(runtimeWaitTimeoutInSeconds)*time.Second)
+			err = utils.IsDaprListeningOnPort(ctx, runE.DaprHTTPPort, time.Duration(runtimeWaitTimeoutInSeconds)*time.Second)
 			if err != nil {
 				sidecarUp = false
 				print.StatusEvent(runE.DaprCMD.OutputWriter, print.LogWarning, "Dapr sidecar is not listening on HTTP port: %s", err.Error())
 			}
 
 			print.StatusEvent(runE.DaprCMD.OutputWriter, print.LogInfo, "Checking if Dapr sidecar is listening on GRPC port %v", runE.DaprGRPCPort)
-			err = utils.IsDaprListeningOnPort(runE.DaprGRPCPort, time.Duration(runtimeWaitTimeoutInSeconds)*time.Second)
+			err = utils.IsDaprListeningOnPort(ctx, runE.DaprGRPCPort, time.Duration(runtimeWaitTimeoutInSeconds)*time.Second)
 			if err != nil {
 				sidecarUp = false
 				print.StatusEvent(runE.DaprCMD.OutputWriter, print.LogWarning, "Dapr sidecar is not listening on GRPC port: %s", err.Error())
@@ -1103,27 +1121,27 @@ func killAppProcess(runE *runExec.RunExec) error {
 }
 
 // putCLIProcessIDInMeta puts the CLI process ID in metadata so that it can be used by the CLI to stop the CLI process.
-func putCLIProcessIDInMeta(runE *runExec.RunExec, pid int) {
+func putCLIProcessIDInMeta(ctx context.Context, runE *runExec.RunExec, pid int) {
 	print.StatusEvent(runE.DaprCMD.OutputWriter, print.LogInfo, "Updating metadata for cliPID: %d", pid)
-	err := metadata.Put(runE.DaprHTTPPort, "cliPID", strconv.Itoa(pid), runE.AppID, unixDomainSocket)
+	err := metadata.Put(ctx, runE.DaprHTTPPort, "cliPID", strconv.Itoa(pid), runE.AppID, unixDomainSocket)
 	if err != nil {
 		print.StatusEvent(runE.DaprCMD.OutputWriter, print.LogWarning, "Could not update sidecar metadata for cliPID: %s", err.Error())
 	}
 }
 
-func putAppProcessIDInMeta(runE *runExec.RunExec) {
+func putAppProcessIDInMeta(ctx context.Context, runE *runExec.RunExec) {
 	print.StatusEvent(runE.DaprCMD.OutputWriter, print.LogInfo, "Updating metadata for appPID: %d", runE.AppCMD.Command.Process.Pid)
-	err := metadata.Put(runE.DaprHTTPPort, "appPID", strconv.Itoa(runE.AppCMD.Command.Process.Pid), runE.AppID, unixDomainSocket)
+	err := metadata.Put(ctx, runE.DaprHTTPPort, "appPID", strconv.Itoa(runE.AppCMD.Command.Process.Pid), runE.AppID, unixDomainSocket)
 	if err != nil {
 		print.StatusEvent(runE.DaprCMD.OutputWriter, print.LogWarning, "Could not update sidecar metadata for appPID: %s", err.Error())
 	}
 }
 
 // putAppCommandInMeta puts the app command in metadata so that it can be used by the CLI to stop the app.
-func putAppCommandInMeta(runConfig standalone.RunConfig, runE *runExec.RunExec) {
+func putAppCommandInMeta(ctx context.Context, runConfig standalone.RunConfig, runE *runExec.RunExec) {
 	appCommand := strings.Join(runConfig.Command, " ")
 	print.StatusEvent(runE.DaprCMD.OutputWriter, print.LogInfo, "Updating metadata for app command: %s", appCommand)
-	err := metadata.Put(runE.DaprHTTPPort, "appCommand", appCommand, runE.AppID, unixDomainSocket)
+	err := metadata.Put(ctx, runE.DaprHTTPPort, "appCommand", appCommand, runE.AppID, unixDomainSocket)
 	if err != nil {
 		print.StatusEvent(runE.DaprCMD.OutputWriter, print.LogWarning, "Could not update sidecar metadata for appCommand: %s", err.Error())
 		return
@@ -1131,37 +1149,37 @@ func putAppCommandInMeta(runConfig standalone.RunConfig, runE *runExec.RunExec) 
 }
 
 // putRunFilePathInMeta puts the absolute path of run file in metadata so that it can be used by the CLI to stop all apps started by this run file.
-func putRunFilePathInMeta(runE *runExec.RunExec, runFilePath string) {
+func putRunFilePathInMeta(ctx context.Context, runE *runExec.RunExec, runFilePath string) {
 	runFilePath, err := filepath.Abs(runFilePath)
 	if err != nil {
 		print.StatusEvent(runE.DaprCMD.OutputWriter, print.LogWarning, "Could not get absolute path for run file: %s", err.Error())
 		return
 	}
-	err = metadata.Put(runE.DaprHTTPPort, "runTemplatePath", runFilePath, runE.AppID, unixDomainSocket)
+	err = metadata.Put(ctx, runE.DaprHTTPPort, "runTemplatePath", runFilePath, runE.AppID, unixDomainSocket)
 	if err != nil {
 		print.StatusEvent(runE.DaprCMD.OutputWriter, print.LogWarning, "Could not update sidecar metadata for run file path: %s", err.Error())
 	}
 }
 
 // putRunTemplateNameInMeta puts the name of the run file in metadata so that it can be used by the CLI to stop all apps started by this run file.
-func putRunTemplateNameInMeta(runE *runExec.RunExec, runTemplateName string) {
-	err := metadata.Put(runE.DaprHTTPPort, "runTemplateName", runTemplateName, runE.AppID, unixDomainSocket)
+func putRunTemplateNameInMeta(ctx context.Context, runE *runExec.RunExec, runTemplateName string) {
+	err := metadata.Put(ctx, runE.DaprHTTPPort, "runTemplateName", runTemplateName, runE.AppID, unixDomainSocket)
 	if err != nil {
 		print.StatusEvent(runE.DaprCMD.OutputWriter, print.LogWarning, "Could not update sidecar metadata for run template name: %s", err.Error())
 	}
 }
 
 // putAppLogFilePathInMeta puts the absolute path of app log file in metadata so that it can be used by the CLI to stop the app.
-func putAppLogFilePathInMeta(runE *runExec.RunExec, appLogFilePath string) {
-	err := metadata.Put(runE.DaprHTTPPort, "appLogPath", appLogFilePath, runE.AppID, unixDomainSocket)
+func putAppLogFilePathInMeta(ctx context.Context, runE *runExec.RunExec, appLogFilePath string) {
+	err := metadata.Put(ctx, runE.DaprHTTPPort, "appLogPath", appLogFilePath, runE.AppID, unixDomainSocket)
 	if err != nil {
 		print.StatusEvent(runE.DaprCMD.OutputWriter, print.LogWarning, "Could not update sidecar metadata for app log file path: %s", err.Error())
 	}
 }
 
 // putDaprLogFilePathInMeta puts the absolute path of Dapr log file in metadata so that it can be used by the CLI to stop the app.
-func putDaprLogFilePathInMeta(runE *runExec.RunExec, daprLogFilePath string) {
-	err := metadata.Put(runE.DaprHTTPPort, "daprdLogPath", daprLogFilePath, runE.AppID, unixDomainSocket)
+func putDaprLogFilePathInMeta(ctx context.Context, runE *runExec.RunExec, daprLogFilePath string) {
+	err := metadata.Put(ctx, runE.DaprHTTPPort, "daprdLogPath", daprLogFilePath, runE.AppID, unixDomainSocket)
 	if err != nil {
 		print.StatusEvent(runE.DaprCMD.OutputWriter, print.LogWarning, "Could not update sidecar metadata for dapr log file path: %s", err.Error())
 	}

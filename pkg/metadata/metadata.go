@@ -61,7 +61,7 @@ func Get(httpPort int, appID, socket string) (*api.Metadata, error) {
 }
 
 // Put sets one metadata attribute on a given app's sidecar.
-func Put(httpPort int, key, value, appID, socket string) error {
+func Put(ctx context.Context, httpPort int, key, value, appID, socket string) error {
 	client := retryablehttp.NewClient()
 	client.Logger = nil
 
@@ -75,7 +75,7 @@ func Put(httpPort int, key, value, appID, socket string) error {
 
 	url := makeMetadataPutEndpoint(httpPort, key)
 
-	req, err := retryablehttp.NewRequest(http.MethodPut, url, strings.NewReader(value))
+	req, err := retryablehttp.NewRequestWithContext(ctx, http.MethodPut, url, strings.NewReader(value))
 	if err != nil {
 		return err
 	}

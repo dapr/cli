@@ -14,10 +14,14 @@ limitations under the License.
 package metadata
 
 import (
+	"context"
 	"fmt"
+	"net"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 
 	"github.com/dapr/cli/pkg/api"
 )
@@ -25,4 +29,19 @@ import (
 func TestMakeMetadataGetEndpoint(t *testing.T) {
 	actual := makeMetadataGetEndpoint(9999)
 	assert.Equal(t, fmt.Sprintf("http://127.0.0.1:9999/v%s/metadata", api.RuntimeAPIVersion), actual, "expected strings to match")
+}
+
+func TestPutStopsRetryingWhenInterrupted(t *testing.T) {
+	// Nothing listens on this port, so Put retries.
+	listener, err := net.Listen("tcp", "127.0.0.1:0")
+	require.NoError(t, err)
+	port := listener.Addr().(*net.TCPAddr).Port
+	require.NoError(t, listener.Close())
+
+	ctx, cancel := context.WithTimeout(t.Context(), 100*time.Millisecond)
+	defer cancel()
+
+	start := time.Now()
+	require.ErrorIs(t, Put(ctx, port, "key", "value", "app", ""), context.DeadlineExceeded)
+	assert.Less(t, time.Since(start), 10*time.Second)
 }
