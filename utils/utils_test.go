@@ -15,13 +15,18 @@ package utils
 
 import (
 	"bytes"
+	"context"
+	"errors"
 	"math"
+	"net"
 	"os"
 	"path/filepath"
 	"runtime"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 func TestContainerRuntimeUtils(t *testing.T) {
@@ -553,6 +558,40 @@ func TestSanitizeDir(t *testing.T) {
 			t.Parallel()
 			actual := SanitizeDir(tc.input)
 			assert.Equal(t, tc.expected, actual)
+		})
+	}
+}
+
+func TestIsDaprListening(t *testing.T) {
+	socket := filepath.Join(t.TempDir(), "none.sock")
+	listener, err := net.Listen("tcp", "127.0.0.1:0")
+	require.NoError(t, err)
+	port := listener.Addr().(*net.TCPAddr).Port
+
+	require.NoError(t, IsDaprListeningOnPort(t.Context(), port, time.Minute))
+	require.NoError(t, listener.Close())
+
+	checks := map[string]func(ctx context.Context, timeout time.Duration) error{
+		"port": func(ctx context.Context, timeout time.Duration) error {
+			return IsDaprListeningOnPort(ctx, port, timeout)
+		},
+		"socket": func(ctx context.Context, timeout time.Duration) error {
+			return IsDaprListeningOnSocket(ctx, socket, timeout)
+		},
+	}
+	for name, check := range checks {
+		t.Run(name+" gives up after the timeout", func(t *testing.T) {
+			require.Error(t, check(t.Context(), time.Millisecond))
+		})
+
+		t.Run(name+" stops waiting when interrupted", func(t *testing.T) {
+			interrupted := errors.New("interrupted")
+			ctx, cancel := context.WithCancelCause(t.Context())
+			time.AfterFunc(100*time.Millisecond, func() { cancel(interrupted) })
+
+			start := time.Now()
+			require.ErrorIs(t, check(ctx, 30*time.Second), interrupted)
+			assert.Less(t, time.Since(start), 10*time.Second)
 		})
 	}
 }

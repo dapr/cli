@@ -275,41 +275,36 @@ func isPodmanInstalled() bool {
 	return true
 }
 
-// IsDaprListeningOnPort checks if Dapr is litening to a given port.
-func IsDaprListeningOnPort(port int, timeout time.Duration) error {
-	start := time.Now()
-	for {
-		host := fmt.Sprintf("127.0.0.1:%v", port)
-		conn, err := net.DialTimeout("tcp", host, timeout)
-		if err == nil {
-			conn.Close()
-			return nil
-		}
-
-		if time.Since(start).Seconds() >= timeout.Seconds() {
-			// Give up.
-			return err
-		}
-
-		time.Sleep(time.Second)
-	}
+// IsDaprListeningOnPort checks if Dapr is listening to a given port. It stops waiting when ctx is done.
+func IsDaprListeningOnPort(ctx context.Context, port int, timeout time.Duration) error {
+	return waitForListener(ctx, "tcp", fmt.Sprintf("127.0.0.1:%v", port), timeout)
 }
 
-func IsDaprListeningOnSocket(socket string, timeout time.Duration) error {
+// IsDaprListeningOnSocket checks if Dapr is listening to a given socket. It stops waiting when ctx is done.
+func IsDaprListeningOnSocket(ctx context.Context, socket string, timeout time.Duration) error {
+	return waitForListener(ctx, "unix", socket, timeout)
+}
+
+func waitForListener(ctx context.Context, network, address string, timeout time.Duration) error {
 	start := time.Now()
+	dialer := net.Dialer{Timeout: timeout}
 	for {
-		conn, err := net.DialTimeout("unix", socket, timeout)
+		conn, err := dialer.DialContext(ctx, network, address)
 		if err == nil {
 			conn.Close()
 			return nil
 		}
 
-		if time.Since(start).Seconds() >= timeout.Seconds() {
+		if time.Since(start) >= timeout {
 			// Give up.
 			return err
 		}
 
-		time.Sleep(time.Second)
+		select {
+		case <-ctx.Done():
+			return context.Cause(ctx)
+		case <-time.After(time.Second):
+		}
 	}
 }
 
