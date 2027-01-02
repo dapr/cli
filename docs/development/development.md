@@ -7,7 +7,7 @@ This document helps you get started developing Dapr CLI. If you find any problem
 
 ### Linux and MacOS
 
-1. The Go language environment `1.21` [(instructions)](https://golang.org/doc/install#tarball).
+1. The Go version specified in [go.mod](../../go.mod) [(instructions)](https://golang.org/doc/install#tarball).
    * Make sure that your GOPATH and PATH are configured correctly
    ```bash
    export GOPATH=~/go
@@ -69,6 +69,10 @@ make build GOOS=linux GOARCH=amd64
 ```bash
 make test
 ```
+
+### Run end-to-end tests
+
+See the [E2E test guide](../../tests/docs/running-e2e.md) for prerequisites, environment variables and test targets.
 
 ### Debug Dapr CLI
 
